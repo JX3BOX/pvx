@@ -43,6 +43,7 @@
                         <div v-else class="u-show-fallback">{{ $t("exterior.imageUnavailable") }}</div>
                         <div class="m-show-card__badges">
                             <span v-if="isPendingReview(post)" class="u-show-pending-badge">{{ $t('exteriorPreview.pendingPrivate') }}</span>
+                            <span v-else-if="isFeatured(post)" class="u-show-featured-badge">{{ $t('exteriorPreview.feature') }}</span>
                             <span v-if="post.post_subtype" class="u-show-body-badge">{{ localizedExteriorLabel($t, post.post_subtype) }}</span>
                         </div>
                         <span v-if="postPicCount(post) > 1" class="u-show-pic-badge">
@@ -263,6 +264,7 @@
         <!-- 页内玩家返图详情与评论抽屉 -->
         <el-drawer
             v-model="detailVisible"
+            header-class="m-exterior-drawer-header"
             size="min(100%, 680px)"
             append-to-body
             destroy-on-close
@@ -294,12 +296,27 @@
                             {{ formatDate(activePost.post_date, true) }}
                         </span>
                     </div>
-                    <div v-if="isOwnPost(activePost)" class="m-detail-owner-actions">
-                        <el-button size="small" plain round @click="openEditDrawer(activePost)">
+                    <div v-if="canFeatureActivePost || isOwnPost(activePost)" class="m-detail-actions">
+                        <el-button
+                            v-if="canFeatureActivePost"
+                            class="u-detail-feature-button"
+                            size="small"
+                            type="primary"
+                            plain
+                            round
+                            :loading="featuringId === activePost.ID"
+                            :disabled="featuringId !== null && featuringId !== activePost.ID"
+                            @click="toggleFeatured(activePost)"
+                        >
+                            <el-icon class="el-icon--left"><Star /></el-icon>
+                            {{ $t(isFeatured(activePost) ? 'exteriorPreview.unfeature' : 'exteriorPreview.setFeatured') }}
+                        </el-button>
+                        <el-button v-if="isOwnPost(activePost)" size="small" plain round @click="openEditDrawer(activePost)">
                             <el-icon class="el-icon--left"><Edit /></el-icon>
                             {{ $t('exteriorPreview.edit') }}
                         </el-button>
                         <el-button
+                            v-if="isOwnPost(activePost)"
                             size="small"
                             type="danger"
                             plain
@@ -343,8 +360,23 @@
 
                 <p v-if="activeDetailText" class="m-detail-caption">{{ activeDetailText }}</p>
 
+                <Thx
+                    v-if="!isPendingReview(activePost)"
+                    class="m-detail-thx"
+                    :key="activePost.ID"
+                    :post-id="activePost.ID"
+                    post-type="show"
+                    :post-title="activePost.post_title || $t('exteriorPreview.post')"
+                    :user-id="activePost.post_author"
+                    :client="activePost.client || 'std'"
+                    :allow-gift="Number(activePost.allow_gift ?? 1)"
+                    :banner="cardCover(activePost)"
+                    category="show"
+                    :admin-boxcoin-enable="true"
+                    user-boxcoin-enable
+                />
+
                 <div class="m-detail-comments">
-                    <h4 class="u-comments-title">{{ $t('exteriorPreview.comments') }}</h4>
                     <Comment :key="activePost.ID" :id="String(activePost.ID)" category="post" order="desc" />
                 </div>
             </div>
@@ -353,7 +385,7 @@
 </template>
 
 <script>
-import { Camera, Delete, Edit, Picture, Plus } from "@element-plus/icons-vue";
+import { Camera, Delete, Edit, Picture, Plus, Star } from "@element-plus/icons-vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import User from "@jx3box/jx3box-common/js/user";
 import { showAvatar } from "@jx3box/jx3box-common/js/utils";
@@ -370,6 +402,7 @@ import {
     getExteriorShowcasePost,
     getMyExteriorShowcase,
     getUserVerifyStatus,
+    setExteriorShowcaseSticky,
     updateExteriorShowcase,
     uploadShowcaseImage,
 } from "@/service/exterior";
@@ -408,7 +441,7 @@ function extractTextFromHtml(html) {
 export default {
     mixins: [responsivePagination],
     name: "ExteriorShowcase",
-    components: { PvxSectionHeader, Camera, Comment, Delete, Edit, Picture, Plus, PvxSurface, PvxEmptyState },
+    components: { PvxSectionHeader, Camera, Comment, Delete, Edit, Picture, Plus, Star, PvxSurface, PvxEmptyState },
     props: {
         exteriorId: { type: String, required: true },
         item: { type: Object, default: null },
@@ -430,6 +463,7 @@ export default {
             publishVisible: false,
             editingPostId: null,
             deletingId: null,
+            featuringId: null,
             isDragging: false,
             uploadingCount: 0,
             submitting: false,
@@ -448,6 +482,15 @@ export default {
         };
     },
     computed: {
+        canFeatureActivePost() {
+            return (
+                User.isLogin() &&
+                User.isEditor() &&
+                User.hasPermission("update_post") &&
+                !!this.activePost?.ID &&
+                !this.isPendingReview(this.activePost)
+            );
+        },
         currentUid() {
             if (!User.isLogin()) return 0;
             return Number(User.getInfo()?.uid) || 0;
@@ -495,6 +538,9 @@ export default {
         showAvatar,
         isPendingReview(post) {
             return String(post?.visible ?? "0") === "1";
+        },
+        isFeatured(post) {
+            return Number(post?.sticky) > 0;
         },
         isOwnPost(post) {
             return this.currentUid > 0 && Number(post?.post_author) === this.currentUid;
@@ -544,7 +590,9 @@ export default {
                         String(item.visible) === "1" &&
                         !publicIds.has(Number(item.ID))
                 );
-                this.posts = [...myPending, ...res.list];
+                this.posts = [...myPending, ...res.list].sort(
+                    (a, b) => (Number(b.sticky) || 0) - (Number(a.sticky) || 0)
+                );
                 this.total = res.total + myPending.length;
                 this.page = res.page;
             } catch (error) {
@@ -616,6 +664,23 @@ export default {
             };
             this.detailVisible = false;
             this.publishVisible = true;
+        },
+        async toggleFeatured(post) {
+            if (!this.canFeatureActivePost || post.ID !== this.activePost.ID || this.featuringId !== null) return;
+            const sticky = this.isFeatured(post) ? null : Date.now();
+            this.featuringId = post.ID;
+            try {
+                await setExteriorShowcaseSticky(post.ID, sticky);
+                if (this.activePost?.ID === post.ID) {
+                    this.activePost = { ...this.activePost, sticky };
+                }
+                ElMessage.success(this.$t(sticky ? "exteriorPreview.featured" : "exteriorPreview.unfeatured"));
+                await this.load(1);
+            } catch (error) {
+                ElMessage.error(this.requestErrorMessage(error, "exteriorPreview.featureFailed"));
+            } finally {
+                this.featuringId = null;
+            }
         },
         async confirmDeletePost(post) {
             if (!post?.ID || this.deletingId === post.ID) return;
@@ -780,6 +845,10 @@ export default {
 <style lang="less" scoped>
 @import (reference) "~@/assets/css/design-system/_tokens.less";
 
+.m-ext-showcase :deep(.c-pvx-section-header__description) {
+    font-weight: 400;
+}
+
 .m-ext-showcase__grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr));
@@ -850,7 +919,8 @@ export default {
         backdrop-filter: blur(4px);
     }
 
-    .u-show-body-badge {
+    .u-show-body-badge,
+    .u-show-featured-badge {
         padding: 2px 8px;
         border-radius: @pvx-radius-pill;
         background: rgba(15, 23, 42, 0.62);
@@ -858,6 +928,10 @@ export default {
         font-size: 11px;
         font-weight: 600;
         backdrop-filter: blur(4px);
+    }
+
+    .u-show-featured-badge {
+        background: @pvx-primary;
     }
 
     .u-show-pic-badge {
@@ -1280,12 +1354,28 @@ export default {
         color: @pvx-text-muted;
     }
 
-    .m-detail-owner-actions {
+    .u-detail-feature-button {
+        --el-button-text-color: @v4yellow;
+        --el-button-bg-color: fade(@v4yellow, 10%);
+        --el-button-border-color: fade(@v4yellow, 55%);
+        --el-button-hover-text-color: @v4yellow;
+        --el-button-hover-bg-color: fade(@v4yellow, 18%);
+        --el-button-hover-border-color: @v4yellow;
+        --el-button-active-text-color: @v4yellow;
+        --el-button-active-bg-color: fade(@v4yellow, 25%);
+        --el-button-active-border-color: @v4yellow;
+    }
+
+    .m-detail-actions {
         margin-left: auto;
         display: flex;
         align-items: center;
         gap: 6px;
         flex-shrink: 0;
+
+        :deep(.el-button + .el-button) {
+            margin-left: 0;
+        }
     }
 }
 
@@ -1354,15 +1444,12 @@ export default {
     white-space: pre-line;
 }
 
+.m-detail-thx :deep(.w-thx-copyright) {
+    display: none;
+}
+
 .m-detail-comments {
     padding-top: 8px;
     border-top: 1px solid @pvx-border-light;
-
-    .u-comments-title {
-        margin: 0 0 10px;
-        font-size: 15px;
-        font-weight: 700;
-        color: @pvx-text-primary;
-    }
 }
 </style>

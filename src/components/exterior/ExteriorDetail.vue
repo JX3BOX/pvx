@@ -26,7 +26,7 @@
                 </div>
             </div>
 
-            <!-- 操作按钮组（收藏 / 加入仓库 / 带入试衣间 / 分享） -->
+            <!-- 操作按钮组（收藏 / 加入仓库 / 带入试衣间） -->
             <div class="m-ext-actions">
                 <el-button
                     v-if="!item.local_preview"
@@ -43,6 +43,11 @@
                     <span v-if="favoriteCount > 0" class="u-star-count">{{ favoriteCount }}</span>
                 </el-button>
 
+                <el-button v-if="!item.local_preview" plain aria-haspopup="dialog" @click="addToWarehouse">
+                    <el-icon class="el-icon--left"><Box /></el-icon>
+                    {{ $t("exterior.warehouse.add") }}
+                </el-button>
+
                 <el-button
                     v-if="!item.local_preview && canPreviewModel"
                     type="primary"
@@ -51,18 +56,14 @@
                     <el-icon class="el-icon--left"><View /></el-icon>
                     {{ $t("exterior.studio.enterDetail") }}
                 </el-button>
-
-                <el-button v-if="!item.local_preview" plain @click="addToWarehouse">
-                    <el-icon class="el-icon--left"><Box /></el-icon>
-                    {{ $t("exterior.warehouse.add") }}
-                </el-button>
-
-                <el-button plain @click="copyShareLink">
-                    <el-icon class="el-icon--left"><Share /></el-icon>
-                    {{ $t("exterior.copyLink") }}
-                </el-button>
             </div>
         </PvxSurface>
+
+        <ExteriorWarehouseEntryDialog
+            ref="warehouseEntry"
+            :preferred-role="preferredRole"
+            fixed-exterior
+        />
 
         <!-- 主舞台 + 核心资料区 -->
         <PvxSurface padding="medium" class="m-ext-hero">
@@ -263,6 +264,7 @@
         <!-- 底部评论区 -->
         <PvxSurface v-if="!item.local_preview && commentTargetId" tag="section" padding="medium" class="m-ext-section">
             <PvxSectionHeader
+                class="m-ext-comments-header"
                 :title="$t('exterior.comments')"
                 :description="$t('exterior.commentsDesc')"
             >
@@ -274,7 +276,7 @@
 </template>
 
 <script>
-import { Box, ChatDotRound, Picture, Share, Star, StarFilled, View } from "@element-plus/icons-vue";
+import { Box, ChatDotRound, Picture, Star, StarFilled, View } from "@element-plus/icons-vue";
 import { ElMessage } from "element-plus";
 import User from "@jx3box/jx3box-common/js/user";
 import { iconLink } from "@jx3box/jx3box-common/js/utils";
@@ -285,6 +287,7 @@ import ExteriorModelPreview from "./ExteriorModelPreview.vue";
 import ExteriorRelatedGraph from "./ExteriorRelatedGraph.vue";
 import ExteriorShowcase from "./ExteriorShowcase.vue";
 import ExteriorStageHint from "./ExteriorStageHint.vue";
+import ExteriorWarehouseEntryDialog from "./ExteriorWarehouseEntryDialog.vue";
 import {
     BODY_TYPES,
     CHARACTER_BOUND_DOMAINS,
@@ -317,9 +320,9 @@ export default {
         ExteriorRelatedGraph,
         ExteriorShowcase,
         ExteriorStageHint,
+        ExteriorWarehouseEntryDialog,
         Picture,
         PvxSurface,
-        Share,
         Star,
         StarFilled,
         View,
@@ -636,10 +639,7 @@ export default {
             }
         },
         addToWarehouse() {
-            this.$router.push({
-                name: "exterior-house",
-                query: { add: this.item.key },
-            });
+            this.$refs.warehouseEntry.openAddDialog(this.item);
         },
         enterFittingRoom() {
             this.$router.push({
@@ -650,14 +650,6 @@ export default {
                 },
                 state: { preserveCatalogRole: true },
             });
-        },
-        async copyShareLink() {
-            try {
-                await navigator.clipboard.writeText(window.location.href);
-                ElMessage.success(this.$t("exterior.copyLinkSuccess"));
-            } catch {
-                ElMessage.info(window.location.href);
-            }
         },
         async loadStarStatus() {
             this.starBusy = true;
@@ -1346,5 +1338,8 @@ export default {
             height: 40px;
         }
     }
+}
+.m-ext-comments-header :deep(.c-pvx-section-header__description) {
+    font-weight: 400;
 }
 </style>

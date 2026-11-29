@@ -7,10 +7,10 @@
         <template v-if="!isRobot">
             <PvxPageShell class="m-pvx-book-single-shell" v-loading="loading">
                 <PvxSurface class="m-pvx-book-navigation" tag="nav" padding="small" radius="medium">
-                    <button type="button" class="u-goback" @click="goBack">
+                    <PvxActionButton variant="light" @click="goBack">
                         <ArrowLeft />
                         {{ $t("pages.book.single.ui.backToList") }}
-                    </button>
+                    </PvxActionButton>
                     <PvxSingleAdminDrop />
                 </PvxSurface>
 
@@ -356,6 +356,7 @@ import PvxSingleAdminDrop from "@/components/common/PvxSingleAdminDrop.vue";
 import PvxRobotTip from "@/components/common/PvxRobotTip.vue";
 import PvxPageShell from "@/components/design/PvxPageShell.vue";
 import PvxSectionHeader from "@/components/design/PvxSectionHeader.vue";
+import PvxActionButton from "@/components/design/PvxActionButton.vue";
 import PvxSurface from "@/components/design/PvxSurface.vue";
 import { ArrowLeft, Trophy } from "@element-plus/icons-vue";
 
@@ -387,6 +388,7 @@ export default {
         PvxRobotTip,
         PvxSectionHeader,
         PvxSingleAdminDrop,
+        PvxActionButton,
         PvxSurface,
         PvxUser,
         Trophy,

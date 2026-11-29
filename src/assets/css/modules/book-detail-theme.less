@@ -42,36 +42,18 @@
         padding: @pvx-space-3 @pvx-space-4;
         gap: @pvx-space-3;
 
-        .u-goback {
-            .pvx-focus-ring();
-            display: inline-flex;
-            width: auto;
+        > a,
+        > button {
             min-width: 96px;
-            height: 40px;
-            align-items: center;
-            justify-content: center;
-            margin: 0;
+            min-height: 40px;
             padding: 0 @pvx-space-3;
-            gap: 6px;
-            border: 1px solid @pvx-border;
             border-radius: @pvx-radius-control;
             color: @pvx-text-regular;
-            background: @pvx-surface;
-            box-shadow: none;
-            font: inherit;
-            font-size: 14px;
-            cursor: pointer;
+        }
 
-            svg {
-                width: 16px;
-                height: 16px;
-            }
-
-            &:hover {
-                border-color: @pvx-border-focus;
-                color: @pvx-primary;
-                background: @pvx-primary-soft;
-            }
+        svg {
+            width: 16px;
+            height: 16px;
         }
 
         .c-admin-drop__button {
@@ -730,5 +712,20 @@
             gap: @pvx-space-3;
         }
 
+    }
+}
+
+@media screen and (max-width: @phone) {
+    .p-pvx-book-single--modern {
+        .m-pvx-book-navigation {
+            min-height: 56px;
+            padding: @pvx-space-2;
+
+            > button {
+                min-width: 0;
+                padding: 0 @pvx-space-2;
+                font-size: 13px;
+            }
+        }
     }
 }

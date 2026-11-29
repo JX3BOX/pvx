@@ -5,10 +5,10 @@
         v-loading="loading"
     >
         <PvxSurface class="m-pvx-adventure-navigation" tag="nav" padding="small" radius="medium">
-            <button type="button" class="u-goback" @click="goBack">
+            <PvxActionButton variant="light" @click="goBack">
                 <ArrowLeft />
                 {{ $t("pages.adventure.single.ui.backToList") }}
-            </button>
+            </PvxActionButton>
             <PvxSingleAdminDrop />
         </PvxSurface>
 

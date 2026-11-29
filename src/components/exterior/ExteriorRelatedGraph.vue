@@ -1048,4 +1048,8 @@ export default {
     .m-domain-legend, .m-graph-tools { order: -1; }
     .m-graph-canvas { height: clamp(280px, 55vh, 400px); }
 }
+
+.m-ext-related-panel :deep(.c-pvx-section-header__description) {
+    font-weight: 400;
+}
 </style>

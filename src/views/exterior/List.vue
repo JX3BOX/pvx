@@ -142,7 +142,15 @@
                             </template>
                             {{ $t("exterior.star.favorites") }}
                         </el-button>
-                        <el-button class="!m-0" plain round @click="$router.push({ name: 'exterior-house' })">
+                        <el-button
+                            tag="a"
+                            class="!m-0"
+                            plain
+                            round
+                            :href="$router.resolve({ name: 'exterior-house' }).href"
+                            target="_blank"
+                            rel="noopener"
+                        >
                             <template #icon>
                                 <Box aria-hidden="true" />
                             </template>

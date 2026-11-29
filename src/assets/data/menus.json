@@ -45,18 +45,18 @@
         "index": "2",
         "submenus": [
             {
-                "path": "/adventure",
-                "label": "奇遇大全",
-                "icon": "el-icon-files",
-                "key": "adventure",
-                "status": true
-            },
-            {
                 "path": "/exterior",
                 "label": "外观大全",
                 "icon": "el-icon-files",
                 "key": "exterior",
                 "menuKey": "exterior",
+                "status": true
+            },
+            {
+                "path": "/adventure",
+                "label": "奇遇大全",
+                "icon": "el-icon-files",
+                "key": "adventure",
                 "status": true
             },
             {

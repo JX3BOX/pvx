@@ -1,6 +1,11 @@
 <!-- 外观列表卡片：透明外观渲染图叠加柔和古风纹理底图，底部左侧展示物品小图标与名称、常用俗称。 -->
 <template>
-    <router-link :to="{ name: 'exterior-list', query: { id: item.key } }" class="m-ext-card group">
+    <router-link
+        :to="{ name: 'exterior-list', query: { id: item.key } }"
+        target="_blank"
+        rel="noopener"
+        class="m-ext-card group"
+    >
         <div class="m-ext-card__stage">
             <ExteriorDomainBadge v-if="showDomainBadge" :item="item" />
             <span v-if="statusBadge" class="m-ext-card__status" :class="`is-${statusBadge.tone}`">

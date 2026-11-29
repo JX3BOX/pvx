@@ -95,7 +95,7 @@ export const STUDIO_MENU = [
     },
     {
         id: "body",
-        labelKey: "exterior.bodyType",
+        labelKey: "exteriorStudio.bodyType",
         descKey: "exteriorStudio.bodyDesc",
         icon: "User",
         editor: "body",

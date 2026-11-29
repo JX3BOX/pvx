@@ -35,6 +35,8 @@
                 <component
                     :is="entry.exterior ? 'router-link' : 'div'"
                     :to="entry.exterior ? { name: 'exterior-list', query: { id: entry.exterior.key } } : undefined"
+                    :target="entry.exterior ? '_blank' : undefined"
+                    :rel="entry.exterior ? 'noopener' : undefined"
                     class="m-ext-podium__card"
                 >
                     <div class="m-ext-podium__art">

@@ -320,7 +320,7 @@ export default {
             ui: {
                 pageTitle: "奇遇珍卷",
                 description: "选择角色与阵营，生成适合浏览和分享的个人奇遇画卷",
-                backToList: "返回奇遇大全",
+                backToList: "返回列表",
                 modeNavigation: "画卷方向",
                 landscape: "横屏画卷",
                 portrait: "竖屏画卷",

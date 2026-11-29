@@ -118,6 +118,7 @@ export default {
     effectDesc: "试穿足迹与环身特效",
     footprint: "足迹",
     aura: "环身",
+    bodyType: "体型",
     bodyDesc: "魔盒热门体型库与全身细节微调",
     face: "捏脸",
     faceDesc: "写意/写实双体系捏脸库与骨骼妆容",

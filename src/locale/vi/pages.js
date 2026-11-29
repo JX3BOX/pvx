@@ -153,7 +153,7 @@ export default {
             ui: {
                 pageTitle: "Cuộn kỳ ngộ",
                 description: "Chọn nhân vật và phe để tạo cuộn kỳ ngộ cá nhân dành cho xem và chia sẻ",
-                backToList: "Về danh sách kỳ ngộ",
+                backToList: "Về danh sách",
                 modeNavigation: "Hướng cuộn",
                 landscape: "Cuộn ngang",
                 portrait: "Cuộn dọc",

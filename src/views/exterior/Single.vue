@@ -3,6 +3,8 @@
     <div class="m-ext-single-page">
         <ExteriorBackNav
             show-favorites
+            show-warehouse
+            :back-label="$t('exterior.backToList')"
             :to="{ name: 'exterior-list', query: { view: $route.query.view } }"
             @open-favorites="favoritesVisible = true"
         />

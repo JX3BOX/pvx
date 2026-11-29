@@ -156,7 +156,7 @@ export default {
             ui: {
                 pageTitle: "Adventure Scroll",
                 description: "Choose a character and faction to create a personal scroll for viewing and sharing",
-                backToList: "Back to Adventures",
+                backToList: "Back to list",
                 modeNavigation: "Scroll orientation",
                 landscape: "Landscape",
                 portrait: "Portrait",

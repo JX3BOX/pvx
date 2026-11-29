@@ -123,6 +123,7 @@ export default {
     effectDesc: "Thử hiệu ứng dấu chân và quanh thân",
     footprint: "Dấu chân",
     aura: "Quanh thân",
+    bodyType: "Thể hình",
     bodyDesc: "Khám phá mẫu vóc dáng JX3BOX và tinh chỉnh toàn thân",
     face: "Chỉnh mặt",
     faceDesc: "Khám phá mẫu mặt cách điệu và tả thực, chỉnh đường nét và trang điểm",

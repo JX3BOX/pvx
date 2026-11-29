@@ -125,6 +125,7 @@ export default {
     effectDesc: "Try footprints and aura effects",
     footprint: "Footprints",
     aura: "Aura",
+    bodyType: "Body Type",
     bodyDesc: "Browse popular JX3BOX body presets and fine-tune your character",
     face: "Face editor",
     faceDesc: "Browse stylized and realistic faces and customize features and makeup",

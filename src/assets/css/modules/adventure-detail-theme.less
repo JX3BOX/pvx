@@ -37,46 +37,18 @@
         padding: @pvx-space-3 @pvx-space-4;
         gap: @pvx-space-3;
 
-        .u-goback {
-            .pvx-focus-ring();
-            display: inline-flex;
-            width: auto;
+        > a,
+        > button {
             min-width: 96px;
-            height: 40px;
-            align-items: center;
-            justify-content: center;
-            gap: 6px;
-            margin: 0;
+            min-height: 40px;
             padding: 0 @pvx-space-3;
-            border: 1px solid @pvx-border;
             border-radius: @pvx-radius-control;
             color: @pvx-text-regular;
-            background: @pvx-surface;
-            box-shadow: none;
-            font: inherit;
-            font-size: 14px;
-            line-height: 1;
-            cursor: pointer;
-            transition:
-                color @pvx-duration-fast @pvx-ease-standard,
-                border-color @pvx-duration-fast @pvx-ease-standard,
-                background-color @pvx-duration-fast @pvx-ease-standard;
+        }
 
-            svg {
-                width: 16px;
-                height: 16px;
-            }
-
-            &:hover {
-                border-color: @pvx-border-focus;
-                color: @pvx-primary;
-                background: @pvx-primary-soft;
-            }
-
-            &:active {
-                color: @pvx-primary-hover;
-                transform: translateY(1px);
-            }
+        svg {
+            width: 16px;
+            height: 16px;
         }
 
         .c-admin-drop__button {
@@ -399,9 +371,8 @@
             min-height: 56px;
             padding: @pvx-space-2;
 
-            .u-goback {
+            > button {
                 min-width: 0;
-                height: 38px;
                 padding: 0 @pvx-space-2;
                 font-size: 13px;
             }

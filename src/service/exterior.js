@@ -93,7 +93,7 @@ export async function getExteriorShowcase(exteriorKeys, { page = 1, per = 12 } =
         return { list: [], total: 0, page, per, pages: 1 };
     }
     const { data } = await $cms({ mute: true }).get("/api/cms/posts", {
-        params: { type: "show", meta_1: meta1, page, per },
+        params: { type: "show", meta_1: meta1, sticky: 1, page, per },
         signal,
     });
     if (data.code) throw Object.assign(new Error(data.msg), { code: data.code });
@@ -131,6 +131,12 @@ export async function getExteriorShowcasePost(id, signal) {
     const { data } = await $cms({ mute: true }).get(`/api/cms/post/${encodeURIComponent(id)}`, { signal });
     if (data.code) throw Object.assign(new Error(data.msg), { code: data.code });
     return data.data || null;
+}
+
+export async function setExteriorShowcaseSticky(id, sticky) {
+    const { data } = await $cms({ mute: true }).put(`/api/cms/manage/post/${encodeURIComponent(id)}`, { sticky });
+    if (data.code) throw Object.assign(new Error(data.msg), { code: data.code });
+    if (!data.data?.[0]) throw new Error(t("exteriorPreview.featureFailed"));
 }
 
 export async function uploadShowcaseImage(file) {

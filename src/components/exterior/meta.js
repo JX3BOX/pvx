@@ -494,3 +494,19 @@ export function getPlayerTags(item) {
     }
     return badges;
 }
+
+const roundMoney = (val) => Math.round((Number(val || 0) + Number.EPSILON) * 100) / 100;
+
+export function formatWarehouseMoney(val, currency, locale, t, signed = false) {
+    const num = roundMoney(val);
+    const options = {
+        minimumFractionDigits: Number.isInteger(num) ? 0 : 2,
+        maximumFractionDigits: 2,
+        signDisplay: signed ? "exceptZero" : "auto",
+    };
+    if (currency === "gold") {
+        const amount = num.toLocaleString(locale, options);
+        return t("exteriorHouse.goldAmount", { amount }, Math.abs(num) === 1 ? 1 : 2);
+    }
+    return num.toLocaleString(locale, { ...options, style: "currency", currency: "CNY" });
+}
