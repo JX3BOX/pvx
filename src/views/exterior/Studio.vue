@@ -128,7 +128,7 @@
                             <el-button type="primary" round size="large" @click="goVerifyAuth">
                                 {{ $t('exteriorStudio.verify') }}
                             </el-button>
-                            <el-button round size="large" @click="recheckVerifyStatus">
+                            <el-button round size="large" :loading="recheckingVerify" @click="recheckVerifyStatus()">
                                 {{ $t('exteriorStudio.recheck') }}
                             </el-button>
                         </div>
@@ -389,7 +389,7 @@
                     </header>
 
                     <!-- 加载中 / 错误遮罩 -->
-                    <div v-if="stageLoading && !stageError" class="m-stage-overlay">
+                    <div v-if="(stageLoading || !verifyChecked) && !stageError" class="m-stage-overlay">
                         <div class="m-stage-loader">
                             <div class="m-loader-head">
                                 <span class="u-spinner" aria-hidden="true" />
@@ -549,7 +549,7 @@ import { expressionLabel, petPoseLabel } from "@/components/exterior/studio/stud
 import { STUDIO_MENU, STUDIO_SKYBOXES } from "@/components/exterior/studio/studio-menu";
 import { localizedExteriorLabel, BODY_LABEL_MAP, BODY_TYPES, DOMAIN_META, pickExteriorCover } from "@/components/exterior/meta";
 import {
-    UC_AUTH_URL,
+    getCachedUserVerifyStatus,
     getCharacterBaseModel,
     getExteriorGraphCached,
     getExteriorModel,
@@ -561,6 +561,9 @@ import {
     getUserVerifyStatus,
     getWeaponStanceClipUrl,
     getWeaponStancesManifest,
+    hasPendingVerifyWindow,
+    isVerifyAuthError,
+    openVerifyAuthPage,
     resolvePetBehaviorClipUrl,
 } from "@/service/exterior";
 
@@ -653,6 +656,10 @@ export default {
             loggedIn: User.isLogin(),
             verifyChecked: false,
             verifyRequired: false,
+            verifyCheckError: false,
+            recheckingVerify: false,
+            lastAutoRecheckAt: 0,
+            leftTabWhileVerifyRequired: false,
             immersiveMode: false,
             stageMoreOpen: false,
             wornDockOpen: !window.matchMedia("(max-width: 720px)").matches,
@@ -821,6 +828,8 @@ export default {
     async mounted() {
         document.addEventListener("fullscreenchange", this.onFullscreenChange);
         document.addEventListener("keydown", this.onStageKeydown);
+        document.addEventListener("visibilitychange", this.onVisibilityChange);
+        window.addEventListener("focus", this.onWindowReturn);
         if (!this.explicitRole) {
             const role = await this.$store.dispatch("initPreferredRole").catch(() => null);
             if (!this.explicitRole && VALID_ROLES.includes(Number(role))) {
@@ -844,6 +853,8 @@ export default {
     beforeUnmount() {
         document.removeEventListener("fullscreenchange", this.onFullscreenChange);
         document.removeEventListener("keydown", this.onStageKeydown);
+        document.removeEventListener("visibilitychange", this.onVisibilityChange);
+        window.removeEventListener("focus", this.onWindowReturn);
         this.disposePreview();
     },
     methods: {
@@ -865,25 +876,91 @@ export default {
             User.toLogin();
         },
         goVerifyAuth() {
-            window.open(UC_AUTH_URL, "_blank", "noopener");
+            this.leftTabWhileVerifyRequired = true;
+            openVerifyAuthPage();
         },
-        async recheckVerifyStatus() {
-            const status = await getUserVerifyStatus(true);
+        applyVerifyStatus(status, { silent = false, isRecheck = false } = {}) {
+            if (!status?.loggedIn) {
+                this.loggedIn = false;
+                this.verifyChecked = true;
+                this.verifyRequired = false;
+                this.verifyCheckError = false;
+                this.stageError = "";
+                return false;
+            }
+            if (status.checkFailed) {
+                this.verifyChecked = true;
+                this.verifyCheckError = true;
+                if (!isRecheck) {
+                    this.verifyRequired = false;
+                    this.stageError = status.errorMessage || this.$t("exteriorStudio.initFailed");
+                } else if (!silent) {
+                    ElMessage.warning(status.errorMessage || this.$t("exterior.service.userInfoFailed"));
+                }
+                return false;
+            }
+            if (!status.verified) {
+                this.verifyChecked = true;
+                this.verifyRequired = true;
+                this.verifyCheckError = false;
+                this.stageError = "";
+                if (isRecheck && !silent) {
+                    ElMessage.warning(this.$t("exteriorStudio.unverified"));
+                }
+                return false;
+            }
             this.verifyChecked = true;
-            this.verifyRequired = !status?.verified;
-            if (status?.verified) {
-                this.loadBaseStage();
-            } else {
-                ElMessage.warning(this.$t('exteriorStudio.unverified'));
+            this.verifyRequired = false;
+            this.verifyCheckError = false;
+            this.leftTabWhileVerifyRequired = false;
+            this.stageError = "";
+            return true;
+        },
+        async recheckVerifyStatus({ silent = false } = {}) {
+            if (this.recheckingVerify || !this.loggedIn) return;
+            this.recheckingVerify = true;
+            try {
+                const status = await getUserVerifyStatus(true);
+                if (this.applyVerifyStatus(status, { silent, isRecheck: true })) {
+                    this.loadBaseStage();
+                }
+            } finally {
+                this.recheckingVerify = false;
             }
         },
-        async ensureVerifiedAndStart() {
-            const status = await getUserVerifyStatus();
-            this.verifyChecked = true;
-            this.verifyRequired = !status?.verified;
-            if (status?.verified) {
+        async ensureVerifiedAndStart(force = false) {
+            this.stageError = "";
+            this.verifyCheckError = false;
+            const status = await getUserVerifyStatus(force);
+            if (this.applyVerifyStatus(status)) {
                 this.loadBaseStage();
             }
+        },
+        onVisibilityChange() {
+            if (document.hidden) {
+                if (this.verifyRequired) {
+                    this.leftTabWhileVerifyRequired = true;
+                }
+                return;
+            }
+            this.onWindowReturn();
+        },
+        onWindowReturn() {
+            if (!this.loggedIn || !this.verifyRequired || this.recheckingVerify || document.hidden) return;
+            const pending = hasPendingVerifyWindow();
+            if (!this.leftTabWhileVerifyRequired && !pending) return;
+            const cached = getCachedUserVerifyStatus();
+            if (cached?.verified) {
+                this.applyVerifyStatus(cached, { silent: true, isRecheck: true });
+                this.loadBaseStage();
+                return;
+            }
+            const now = Date.now();
+            const minGap = pending ? 3000 : 15000;
+            if (now - this.lastAutoRecheckAt < minGap) return;
+            this.lastAutoRecheckAt = now;
+            this.leftTabWhileVerifyRequired = false;
+            this.recheckVerifyStatus({ silent: true });
         },
         toggleImmersive(active) {
             this.stageMoreOpen = false;
@@ -975,6 +1052,10 @@ export default {
                 // ignore
             }
             this.disposePreview();
+            if (!this.verifyChecked || this.verifyCheckError) {
+                this.ensureVerifiedAndStart(true);
+                return;
+            }
             this.loadBaseStage();
         },
         selectCameraView(view) {
@@ -1202,6 +1283,10 @@ export default {
         },
         reloadStage() {
             this.disposePreview();
+            if (!this.verifyChecked || this.verifyCheckError) {
+                this.ensureVerifiedAndStart(true);
+                return;
+            }
             this.loadBaseStage();
         },
         async resolveBaseModelUrl() {
@@ -1213,7 +1298,7 @@ export default {
             return res.modelUrl;
         },
         async loadBaseStage() {
-            if (!this.loggedIn || this.verifyRequired) return;
+            if (!this.loggedIn || !this.verifyChecked || this.verifyRequired || this.verifyCheckError) return;
             const seq = ++this.stageSeq;
             this.stageLoading = true;
             this.stageReady = false;
@@ -1301,8 +1386,9 @@ export default {
                         } catch (wearErr) {
                             if (
                                 seq !== this.stageSeq ||
-                                wearErr?.code === 40301 ||
-                                String(wearErr?.message || "").includes("账号认证")
+                                Number(wearErr?.code) === 40100 ||
+                                Number(wearErr?.status) === 401 ||
+                                isVerifyAuthError(wearErr)
                             ) {
                                 throw wearErr;
                             }
@@ -1348,9 +1434,15 @@ export default {
                 this.$refs.faceEditorRef?.refreshControls?.();
             } catch (err) {
                 if (seq !== this.stageSeq) return;
-                if (err?.code === 40301 || String(err?.message || "").includes("账号认证")) {
+                if (Number(err?.code) === 40100 || Number(err?.status) === 401) {
+                    this.loggedIn = false;
+                    this.disposePreview();
+                    return;
+                }
+                if (isVerifyAuthError(err)) {
                     this.verifyChecked = true;
                     this.verifyRequired = true;
+                    this.verifyCheckError = false;
                     this.disposePreview();
                     return;
                 }
@@ -1614,7 +1706,7 @@ export default {
             if (!keys.length) return null;
             const role = this.activeRole;
             const isAuthError = (err) =>
-                err?.code === 40301 || String(err?.message || "").includes("账号认证");
+                Number(err?.code) === 40100 || Number(err?.status) === 401 || isVerifyAuthError(err);
             const hasExplicitHair = keys.some((k) => k.startsWith("hair_"));
             const meshDomains = new Set(["outfit", "part", "hair", "pendant", "weapon"]);
 
@@ -1893,7 +1985,10 @@ export default {
                             parts: reg.parts,
                         },
                     };
-                } catch {
+                } catch (err) {
+                    if (Number(err?.code) === 40100 || Number(err?.status) === 401 || isVerifyAuthError(err)) {
+                        throw err;
+                    }
                     // 尝试下一个候选配套发型。
                 }
             }
@@ -2026,9 +2121,15 @@ export default {
                     }
                 }
             } catch (err) {
-                if (err?.code === 40301 || String(err?.message || "").includes("账号认证")) {
+                if (Number(err?.code) === 40100 || Number(err?.status) === 401) {
+                    this.loggedIn = false;
+                    this.disposePreview();
+                    return;
+                }
+                if (isVerifyAuthError(err)) {
                     this.verifyChecked = true;
                     this.verifyRequired = true;
+                    this.verifyCheckError = false;
                     this.disposePreview();
                     return;
                 }

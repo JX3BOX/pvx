@@ -222,7 +222,32 @@ export async function deleteExteriorShowcase(id) {
 const MAX_MODEL_CACHE = 64;
 const modelCache = new Map();
 const modelInflight = new Map();
-const warmedCatalogUrls = new Set();
+
+const SUPPORTS_OFFSCREEN_WORKER =
+    typeof window !== "undefined" &&
+    typeof Worker !== "undefined" &&
+    typeof HTMLCanvasElement !== "undefined" &&
+    typeof HTMLCanvasElement.prototype.transferControlToOffscreen === "function";
+
+let runtimePreloadPromise = null;
+
+// 仅预加载 3D 渲染运行时的前端代码块，不提前请求任何模型路径或鉴权接口。
+export function preloadExteriorRuntime() {
+    if (!runtimePreloadPromise) {
+        runtimePreloadPromise = (
+            SUPPORTS_OFFSCREEN_WORKER
+                ? import("@jx3box/jx3box-exterior/worker")
+                : Promise.all([
+                      import("@jx3box/jx3box-exterior/vue/style.css"),
+                      import("@jx3box/jx3box-exterior/vue"),
+                  ])
+        ).catch(() => {
+            runtimePreloadPromise = null;
+            return null;
+        });
+    }
+    return runtimePreloadPromise;
+}
 
 function raceSignal(promise, signal) {
     if (!signal) return promise;
@@ -245,19 +270,22 @@ function raceSignal(promise, signal) {
     });
 }
 
-export function warmExteriorCatalogUrl(url) {
-    if (!url || typeof fetch !== "function" || warmedCatalogUrls.has(url)) return;
-    if (warmedCatalogUrls.size >= 128) warmedCatalogUrls.clear();
-    warmedCatalogUrls.add(url);
-    fetch(url, { mode: "cors", credentials: "omit" })
-        .then((res) => (res.ok ? res.arrayBuffer() : null))
-        .catch(() => {
-            warmedCatalogUrls.delete(url);
-        });
-}
-
-// 原子模型查询接口（单表读取，带进程内短期缓存与并发去重，支持详情页后台静默预热）。
+// 原子模型查询接口（单表读取，带进程内短期缓存与并发去重；发请求前强制确认账号已认证）。
 export async function getExteriorModel(key, role, signal) {
+    if (!User.isLogin()) {
+        throw createLoginRequiredError();
+    }
+    const verifyStatus = await raceSignal(getUserVerifyStatus(), signal);
+    if (!verifyStatus?.loggedIn) {
+        throw createLoginRequiredError();
+    }
+    if (verifyStatus.checkFailed) {
+        throw createVerifyCheckFailedError(verifyStatus.errorMessage);
+    }
+    if (!verifyStatus.verified) {
+        throw createVerifyRequiredError();
+    }
+
     const validRole = [1, 2, 5, 6].includes(Number(role)) ? Number(role) : null;
     const cacheKey = `${key}:${validRole || "solo"}`;
     const cached = modelCache.get(cacheKey);
@@ -289,14 +317,21 @@ export async function getExteriorModel(key, role, signal) {
             })
             .catch((err) => {
                 const body = err?.response?.data;
-                if (body && (body.code || body.msg)) {
-                    throw Object.assign(new Error(body.msg || err.message), {
-                        code: body.code || err?.response?.status || err.code,
-                        retryAfter: body.data?.retry_after || 0,
-                        status: err?.response?.status,
-                    });
+                const status = err?.response?.status;
+                const normalizedErr =
+                    body && (body.code || body.msg)
+                        ? Object.assign(new Error(body.msg || err.message), {
+                              code: body.code || status || err.code,
+                              retryAfter: body.data?.retry_after || 0,
+                              status,
+                          })
+                        : err;
+                if (status === 401) {
+                    clearUserVerifyCache();
+                } else if (isVerifyAuthError(normalizedErr)) {
+                    markUserUnverified();
                 }
-                throw err;
+                throw normalizedErr;
             })
             .finally(() => {
                 modelInflight.delete(cacheKey);
@@ -305,17 +340,6 @@ export async function getExteriorModel(key, role, signal) {
     }
 
     return raceSignal(pending, signal);
-}
-
-export function prefetchExteriorModel(key, role) {
-    if (!key || !User.isLogin() || cachedVerifyResult?.verified === false) return Promise.resolve(null);
-    return getExteriorModel(key, role)
-        .then((resolved) => {
-            if (resolved?.modelUrl) warmExteriorCatalogUrl(resolved.modelUrl);
-            if (resolved?.baseUrl) warmExteriorCatalogUrl(resolved.baseUrl);
-            return resolved;
-        })
-        .catch(() => null);
 }
 
 let cachedDefaultRolePromise = null;
@@ -353,19 +377,256 @@ export const FACE_EXPRESSIONS_CDN_BASE = "https://cdn.jx3box.com/exterior/face-e
 export const PET_BEHAVIORS_CDN_BASE = "https://cdn.jx3box.com/exterior/pet-behaviors/v1";
 export const UC_AUTH_URL = "/dashboard/auth";
 
-let cachedVerifyResult = null;
-let verifyStatusPromise = null;
+const VERIFY_CACHE_STORAGE_KEY = "jx3box_exterior_verify_status_v1";
+const VERIFY_PENDING_STORAGE_KEY = "jx3box_exterior_verify_pending_v1";
+const VERIFY_TRUE_TTL_MS = 60 * 60 * 1000;
+const VERIFY_FALSE_TTL_MS = 2 * 60 * 1000;
+const VERIFY_PENDING_TTL_MS = 30 * 60 * 1000;
+
+let cachedVerifyEntry = null;
+let inMemoryPendingVerify = null;
+let verifyStatusInflight = null;
+let verifyStatusForcedInflight = null;
+let verifyRequestSeq = 0;
+let verifyCacheSeq = 0;
+
+function readStorageJson(key) {
+    try {
+        const raw = typeof localStorage !== "undefined" ? localStorage.getItem(key) : null;
+        return raw ? JSON.parse(raw) : null;
+    } catch {
+        return null;
+    }
+}
+
+function writeStorageJson(key, value) {
+    try {
+        if (typeof localStorage !== "undefined") {
+            localStorage.setItem(key, JSON.stringify(value));
+        }
+    } catch {
+        // 隐私模式或存储空间不足时降级为进程内缓存
+    }
+}
+
+function removeStorageKey(key) {
+    try {
+        if (typeof localStorage !== "undefined") {
+            localStorage.removeItem(key);
+        }
+    } catch {
+        // ignore
+    }
+}
+
+function getCurrentAuthSessionKey() {
+    if (!User.isLogin()) return null;
+    const info = User.getInfo() || {};
+    const uid = String(info.uid || "").trim();
+    if (!uid || uid === "0") return "";
+    let createdAt = "";
+    try {
+        createdAt = typeof localStorage !== "undefined" ? String(localStorage.getItem("created_at") || "").trim() : "";
+    } catch {
+        createdAt = "";
+    }
+    return `${uid}:${createdAt}`;
+}
+
+function readStoredVerifyEntry(sessionKey) {
+    if (!sessionKey) return null;
+    const raw = readStorageJson(VERIFY_CACHE_STORAGE_KEY);
+    if (!raw || raw.sessionKey !== sessionKey || typeof raw.expiresAt !== "number" || Date.now() >= raw.expiresAt) {
+        return null;
+    }
+    return {
+        sessionKey,
+        expiresAt: raw.expiresAt,
+        result: {
+            loggedIn: true,
+            verified: Boolean(raw.verified),
+            privileged: Boolean(raw.privileged),
+            userGroup: Number(raw.userGroup || 0),
+            wechatBound: Boolean(raw.wechatBound),
+            info: null,
+        },
+    };
+}
+
+function writeVerifyCache(sessionKey, result) {
+    const ttl = result.verified ? VERIFY_TRUE_TTL_MS : VERIFY_FALSE_TTL_MS;
+    const expiresAt = Date.now() + ttl;
+    cachedVerifyEntry = { sessionKey, result, expiresAt };
+    if (sessionKey) {
+        writeStorageJson(VERIFY_CACHE_STORAGE_KEY, {
+            sessionKey,
+            verified: Boolean(result.verified),
+            privileged: Boolean(result.privileged),
+            userGroup: Number(result.userGroup || 0),
+            wechatBound: Boolean(result.wechatBound),
+            expiresAt,
+        });
+    }
+}
+
+function readPendingVerify(sessionKey) {
+    if (sessionKey === null) return null;
+    const raw = sessionKey ? readStorageJson(VERIFY_PENDING_STORAGE_KEY) : inMemoryPendingVerify;
+    if (!raw || raw.sessionKey !== sessionKey || typeof raw.openedAt !== "number") {
+        return null;
+    }
+    if (Date.now() - raw.openedAt > VERIFY_PENDING_TTL_MS) {
+        clearPendingVerify();
+        return null;
+    }
+    return {
+        sessionKey: raw.sessionKey,
+        openedAt: raw.openedAt,
+        consumed: Boolean(raw.consumed),
+    };
+}
+
+function clearPendingVerify() {
+    inMemoryPendingVerify = null;
+    removeStorageKey(VERIFY_PENDING_STORAGE_KEY);
+}
+
+function markPendingVerify(sessionKey) {
+    if (sessionKey === null) return;
+    const next = { sessionKey, openedAt: Date.now(), consumed: false };
+    inMemoryPendingVerify = next;
+    if (sessionKey) {
+        writeStorageJson(VERIFY_PENDING_STORAGE_KEY, next);
+    }
+}
+
+function consumePendingVerify(sessionKey) {
+    const pending = readPendingVerify(sessionKey);
+    if (!pending || pending.consumed) return;
+    const next = { ...pending, consumed: true };
+    inMemoryPendingVerify = next;
+    if (sessionKey) {
+        writeStorageJson(VERIFY_PENDING_STORAGE_KEY, next);
+    }
+}
+
+export function isVerifyAuthError(err) {
+    const code = Number(err?.code || err?.response?.data?.code || 0);
+    const msg = String(err?.data?.msg || err?.response?.data?.msg || err?.message || "");
+    return code === 40301 || msg.includes("账号认证");
+}
+
+function createVerifyRequiredError() {
+    return Object.assign(new Error("请先完成账号认证后使用该功能"), {
+        code: 40301,
+        status: 403,
+        clientBlocked: true,
+    });
+}
+
+function createLoginRequiredError() {
+    return Object.assign(new Error("请先登录后再访问该资源"), {
+        code: 40100,
+        status: 401,
+        clientBlocked: true,
+    });
+}
+
+function createVerifyCheckFailedError(message) {
+    return Object.assign(new Error(message || t("exterior.service.userInfoFailed")), {
+        code: "VERIFY_CHECK_FAILED",
+        checkFailed: true,
+    });
+}
+
+export function clearUserVerifyCache() {
+    cachedVerifyEntry = null;
+    verifyCacheSeq = ++verifyRequestSeq;
+    removeStorageKey(VERIFY_CACHE_STORAGE_KEY);
+}
+
+export function markUserUnverified() {
+    modelCache.clear();
+    const sessionKey = getCurrentAuthSessionKey();
+    verifyCacheSeq = ++verifyRequestSeq;
+    if (sessionKey === null) {
+        cachedVerifyEntry = null;
+        removeStorageKey(VERIFY_CACHE_STORAGE_KEY);
+        return;
+    }
+    writeVerifyCache(sessionKey, {
+        loggedIn: true,
+        verified: false,
+        privileged: false,
+        userGroup: 0,
+        wechatBound: false,
+        info: null,
+    });
+}
+
+export function getCachedUserVerifyStatus() {
+    const sessionKey = getCurrentAuthSessionKey();
+    if (sessionKey === null) return null;
+    const now = Date.now();
+    if (cachedVerifyEntry && cachedVerifyEntry.sessionKey === sessionKey && now < cachedVerifyEntry.expiresAt) {
+        return cachedVerifyEntry.result;
+    }
+    const stored = readStoredVerifyEntry(sessionKey);
+    if (stored) {
+        cachedVerifyEntry = stored;
+        return stored.result;
+    }
+    return null;
+}
+
+export function hasPendingVerifyWindow() {
+    const sessionKey = getCurrentAuthSessionKey();
+    return Boolean(readPendingVerify(sessionKey));
+}
+
+// 跳转账号认证页时清除本地未认证缓存并写入待回检标记，避免用户认证返回后被旧缓存拦住。
+export function openVerifyAuthPage() {
+    const sessionKey = getCurrentAuthSessionKey();
+    clearUserVerifyCache();
+    markPendingVerify(sessionKey);
+    if (typeof window !== "undefined") {
+        window.open(UC_AUTH_URL, "_blank", "noopener");
+    }
+}
 
 export async function getUserVerifyStatus(force = false) {
-    if (!User.isLogin()) {
-        cachedVerifyResult = { loggedIn: false, verified: false, privileged: false, info: null };
-        return cachedVerifyResult;
+    const sessionKey = getCurrentAuthSessionKey();
+    if (sessionKey === null) {
+        cachedVerifyEntry = null;
+        return { loggedIn: false, verified: false, privileged: false, info: null };
     }
-    if (!force && cachedVerifyResult) return cachedVerifyResult;
-    if (!force && verifyStatusPromise) return verifyStatusPromise;
 
-    verifyStatusPromise = $cms({ mute: true })
-        .get("/api/cms/user/my/info")
+    const pending = readPendingVerify(sessionKey);
+    const hasUnconsumedPending = Boolean(pending && !pending.consumed);
+    const shouldForce = Boolean(force || hasUnconsumedPending);
+
+    if (!shouldForce) {
+        const cached = getCachedUserVerifyStatus();
+        if (cached) return cached;
+    }
+
+    if (shouldForce && verifyStatusForcedInflight?.sessionKey === sessionKey) {
+        return verifyStatusForcedInflight.promise;
+    }
+    if (!shouldForce) {
+        if (verifyStatusForcedInflight?.sessionKey === sessionKey) {
+            return verifyStatusForcedInflight.promise;
+        }
+        if (verifyStatusInflight?.sessionKey === sessionKey) {
+            return verifyStatusInflight.promise;
+        }
+    }
+
+    const reqSeq = ++verifyRequestSeq;
+    // force / 刚跳转认证回检时附带 __no_cache=1，绕过服务端 120s Redis 缓存避免刚认证完仍被旧值挡住。
+    const reqConfig = shouldForce ? { params: { __no_cache: 1 } } : undefined;
+    const promise = $cms({ mute: true })
+        .get("/api/cms/user/my/info", reqConfig)
         .then(({ data }) => {
             if (data?.code) {
                 throw Object.assign(new Error(data.msg || t("exterior.service.userInfoFailed")), { code: data.code });
@@ -376,7 +637,7 @@ export async function getUserVerifyStatus(force = false) {
                 !Number(info.deleted) &&
                 !Number(info.user_status) &&
                 (userGroup >= 16 || Boolean(info.wechat_mp_openid));
-            cachedVerifyResult = {
+            const result = {
                 loggedIn: true,
                 verified,
                 privileged: userGroup >= 64,
@@ -384,22 +645,49 @@ export async function getUserVerifyStatus(force = false) {
                 wechatBound: Boolean(info.wechat_mp_openid),
                 info,
             };
-            return cachedVerifyResult;
+            if (reqSeq >= verifyCacheSeq && getCurrentAuthSessionKey() === sessionKey) {
+                verifyCacheSeq = reqSeq;
+                writeVerifyCache(sessionKey, result);
+                if (verified) {
+                    clearPendingVerify();
+                } else if (shouldForce) {
+                    consumePendingVerify(sessionKey);
+                }
+            }
+            return result;
         })
         .catch((err) => {
-            verifyStatusPromise = null;
             if (err?.response?.status === 401) {
-                cachedVerifyResult = { loggedIn: false, verified: false, privileged: false, info: null };
-                return cachedVerifyResult;
+                if (getCurrentAuthSessionKey() === sessionKey) {
+                    clearUserVerifyCache();
+                }
+                return { loggedIn: false, verified: false, privileged: false, info: null };
             }
-            // 网络短暂抖动不误锁，交由后端最终鉴权拦截
-            return { loggedIn: true, verified: true, privileged: false, fallback: true, info: null };
+            // 查询异常时不写入缓存也不 fail-open 放行，避免未认证请求打到后端或误判认证状态。
+            return {
+                loggedIn: true,
+                verified: false,
+                checkFailed: true,
+                privileged: false,
+                info: null,
+                errorMessage: err?.message || t("exterior.service.userInfoFailed"),
+            };
         })
         .finally(() => {
-            verifyStatusPromise = null;
+            if (shouldForce) {
+                if (verifyStatusForcedInflight?.promise === promise) verifyStatusForcedInflight = null;
+            } else if (verifyStatusInflight?.promise === promise) {
+                verifyStatusInflight = null;
+            }
         });
 
-    return verifyStatusPromise;
+    if (shouldForce) {
+        verifyStatusForcedInflight = { sessionKey, promise };
+    } else {
+        verifyStatusInflight = { sessionKey, promise };
+    }
+
+    return promise;
 }
 
 let cachedFaceExpressionsManifestPromise = null;

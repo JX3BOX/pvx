@@ -19,6 +19,9 @@
                 <p>{{ $t('exteriorPreview.verifyDesc') }}</p>
                 <div class="u-error-actions">
                     <el-button round @click="$emit('back-to-image')">{{ $t('exteriorPreview.backGallery') }}</el-button>
+                    <el-button round :loading="recheckingVerify" @click="recheckVerifyStatus()">
+                        {{ $t('exteriorStudio.recheck') }}
+                    </el-button>
                     <el-button type="primary" round @click="goVerifyAuth">{{ $t('exteriorPreview.verifyAction') }}</el-button>
                 </div>
             </div>
@@ -164,7 +167,7 @@
                         class="m-ext-3d__canvas"
                         :aria-label="item.name || item.key"
                     />
-                    <div v-if="loading && !errorMessage" class="m-ext-3d__overlay">
+                    <div v-if="(loading || !verifyChecked) && !errorMessage" class="m-ext-3d__overlay">
                         <div class="m-ext-3d__loader">
                             <span class="u-spinner" aria-hidden="true" />
                             <span class="u-progress-text">{{ progressText }}</span>
@@ -186,49 +189,71 @@
                     </div>
                 </template>
 
-                <ExteriorViewerAsync
-                    v-else-if="activeExteriorId"
-                    ref="viewerRef"
-                    :key="viewerKey"
-                    :exterior-id="activeExteriorId"
-                    :role-type="wearOnBody ? activeRole : undefined"
-                    :resolve="resolveModel"
-                    :quality="quality"
-                    :view="effectiveView"
-                    :playing="playing"
-                    :transparent="true"
-                    :background="null"
-                    :canvas-label="item.name || item.key"
-                    @loading="onLoading"
-                    @progress="onProgress"
-                    @ready="onReady"
-                    @error="onError"
-                >
-                    <template #loading>
-                        <div class="m-ext-3d__overlay">
-                            <div class="m-ext-3d__loader">
-                                <span class="u-spinner" aria-hidden="true" />
-                                <span class="u-progress-text">{{ progressText }}</span>
+                <template v-else>
+                    <div v-if="!verifyChecked && !errorMessage" class="m-ext-3d__overlay">
+                        <div class="m-ext-3d__loader">
+                            <span class="u-spinner" aria-hidden="true" />
+                            <span class="u-progress-text">{{ progressText }}</span>
+                        </div>
+                    </div>
+                    <div v-else-if="errorMessage" class="m-ext-3d__overlay is-error">
+                        <div class="m-ext-3d__error-card">
+                            <h4>{{ errorTitle(errorMessage) }}</h4>
+                            <p>{{ errorDetail(errorMessage) }}</p>
+                            <div class="u-error-actions">
+                                <el-button size="small" round @click="$emit('back-to-image')">
+                                    {{ $t('exteriorPreview.backGallery') }}
+                                </el-button>
+                                <el-button size="small" type="primary" round @click="retry">
+                                    {{ $t("exterior.retry") }}
+                                </el-button>
                             </div>
                         </div>
-                    </template>
-                    <template #error="{ error }">
-                        <div class="m-ext-3d__overlay is-error">
-                            <div class="m-ext-3d__error-card">
-                                <h4>{{ errorTitle(error) }}</h4>
-                                <p>{{ errorDetail(error) }}</p>
-                                <div class="u-error-actions">
-                                    <el-button size="small" round @click="$emit('back-to-image')">
-                                        {{ $t('exteriorPreview.backGallery') }}
-                                    </el-button>
-                                    <el-button size="small" type="primary" round @click="retry">
-                                        {{ $t("exterior.retry") }}
-                                    </el-button>
+                    </div>
+                    <ExteriorViewerAsync
+                        v-else-if="canLoadModel && activeExteriorId"
+                        ref="viewerRef"
+                        :key="viewerKey"
+                        :exterior-id="activeExteriorId"
+                        :role-type="wearOnBody ? activeRole : undefined"
+                        :resolve="resolveModel"
+                        :quality="quality"
+                        :view="effectiveView"
+                        :playing="playing"
+                        :transparent="true"
+                        :background="null"
+                        :canvas-label="item.name || item.key"
+                        @loading="onLoading"
+                        @progress="onProgress"
+                        @ready="onReady"
+                        @error="onError"
+                    >
+                        <template #loading>
+                            <div class="m-ext-3d__overlay">
+                                <div class="m-ext-3d__loader">
+                                    <span class="u-spinner" aria-hidden="true" />
+                                    <span class="u-progress-text">{{ progressText }}</span>
                                 </div>
                             </div>
-                        </div>
-                    </template>
-                </ExteriorViewerAsync>
+                        </template>
+                        <template #error="{ error }">
+                            <div class="m-ext-3d__overlay is-error">
+                                <div class="m-ext-3d__error-card">
+                                    <h4>{{ errorTitle(error) }}</h4>
+                                    <p>{{ errorDetail(error) }}</p>
+                                    <div class="u-error-actions">
+                                        <el-button size="small" round @click="$emit('back-to-image')">
+                                            {{ $t('exteriorPreview.backGallery') }}
+                                        </el-button>
+                                        <el-button size="small" type="primary" round @click="retry">
+                                            {{ $t("exterior.retry") }}
+                                        </el-button>
+                                    </div>
+                                </div>
+                            </div>
+                        </template>
+                    </ExteriorViewerAsync>
+                </template>
                 <ExteriorStageHint overlay>{{ $t("exterior.cameraHelp") }}</ExteriorStageHint>
             </div>
         </template>
@@ -237,9 +262,17 @@
 
 <script>
 import { FullScreen, MoreFilled } from "@element-plus/icons-vue";
+import { ElMessage } from "element-plus";
 import { defineAsyncComponent } from "vue";
 import User from "@jx3box/jx3box-common/js/user";
-import { UC_AUTH_URL, getExteriorModel, getUserVerifyStatus } from "@/service/exterior";
+import {
+    getCachedUserVerifyStatus,
+    getExteriorModel,
+    getUserVerifyStatus,
+    hasPendingVerifyWindow,
+    isVerifyAuthError,
+    openVerifyAuthPage,
+} from "@/service/exterior";
 import ExteriorStageHint from "./ExteriorStageHint.vue";
 import { localizedExteriorLabel, BODY_LABEL_MAP, CHARACTER_BOUND_DOMAINS, resolveExteriorModelPlan } from "./meta";
 
@@ -320,6 +353,10 @@ export default {
             loggedIn: User.isLogin(),
             verifyChecked: false,
             verifyRequired: false,
+            verifyCheckError: false,
+            recheckingVerify: false,
+            lastAutoRecheckAt: 0,
+            leftTabWhileVerifyRequired: false,
             useWorker: SUPPORTS_OFFSCREEN_WORKER,
             ...state,
             cameraView: "front",
@@ -380,6 +417,9 @@ export default {
             if (!this.wearOnBody && this.cameraView === "face") return "front";
             return this.cameraView;
         },
+        canLoadModel() {
+            return this.loggedIn && this.verifyChecked && !this.verifyRequired && !this.verifyCheckError;
+        },
         progressText() {
             if (!this.progress) return this.$t('exteriorPreview.starting');
             const label = this.$t(PHASE_LABELS[this.progress.phase] || "exteriorPreview.loadingAssets");
@@ -403,7 +443,7 @@ export default {
             this.isStandaloneOptional = state.isStandaloneOptional;
             this.wearOnBody = state.wearOnBody;
             this.cameraView = "front";
-            if (this.useWorker && this.loggedIn) {
+            if (this.useWorker && this.canLoadModel) {
                 this.loadWorkerModel();
             }
         },
@@ -415,7 +455,7 @@ export default {
                 this.isStandaloneOptional = isStandaloneOptional;
                 if (!isStandaloneOptional) this.wearOnBody = true;
             }
-            if (this.useWorker && this.loggedIn) {
+            if (this.useWorker && this.canLoadModel) {
                 this.loadWorkerModel();
             }
         },
@@ -428,7 +468,8 @@ export default {
     },
     mounted() {
         document.addEventListener("fullscreenchange", this.onFullscreenChange);
-        document.addEventListener("visibilitychange", this.syncContinuousRendering);
+        document.addEventListener("visibilitychange", this.onVisibilityChange);
+        window.addEventListener("focus", this.onWindowReturn);
         if (typeof IntersectionObserver !== "undefined" && this.$refs.stageRef) {
             this.visibilityObserver = new IntersectionObserver(
                 (entries) => {
@@ -446,7 +487,8 @@ export default {
     beforeUnmount() {
         this.loadSeq++;
         document.removeEventListener("fullscreenchange", this.onFullscreenChange);
-        document.removeEventListener("visibilitychange", this.syncContinuousRendering);
+        document.removeEventListener("visibilitychange", this.onVisibilityChange);
+        window.removeEventListener("focus", this.onWindowReturn);
         this.visibilityObserver?.disconnect();
         this.visibilityObserver = null;
         this.loadAbort?.abort();
@@ -458,19 +500,95 @@ export default {
             User.toLogin();
         },
         goVerifyAuth() {
-            window.open(UC_AUTH_URL, "_blank", "noopener");
+            this.leftTabWhileVerifyRequired = true;
+            openVerifyAuthPage();
         },
-        async ensureVerifiedAndLoad() {
-            const status = await getUserVerifyStatus();
-            this.verifyChecked = true;
-            if (!status?.verified) {
-                this.verifyRequired = true;
-                return;
+        applyVerifyStatus(status, { silent = false, isRecheck = false } = {}) {
+            if (!status?.loggedIn) {
+                this.loggedIn = false;
+                this.verifyChecked = true;
+                this.verifyRequired = false;
+                this.verifyCheckError = false;
+                this.errorMessage = "";
+                return false;
             }
+            if (status.checkFailed) {
+                this.verifyChecked = true;
+                this.verifyCheckError = true;
+                if (!isRecheck) {
+                    this.verifyRequired = false;
+                    this.errorMessage = status.errorMessage || "VERIFY_CHECK_FAILED";
+                } else if (!silent) {
+                    ElMessage.warning(status.errorMessage || this.$t("exterior.service.userInfoFailed"));
+                }
+                return false;
+            }
+            if (!status.verified) {
+                this.verifyChecked = true;
+                this.verifyRequired = true;
+                this.verifyCheckError = false;
+                this.errorMessage = "";
+                if (isRecheck && !silent) {
+                    ElMessage.warning(this.$t("exteriorStudio.unverified"));
+                }
+                return false;
+            }
+            this.verifyChecked = true;
             this.verifyRequired = false;
+            this.verifyCheckError = false;
+            this.leftTabWhileVerifyRequired = false;
+            this.errorMessage = "";
+            return true;
+        },
+        async ensureVerifiedAndLoad(force = false) {
+            this.errorMessage = "";
+            this.verifyCheckError = false;
+            const status = await getUserVerifyStatus(force);
+            if (!this.applyVerifyStatus(status)) return;
             if (this.useWorker) {
                 this.loadWorkerModel();
             }
+        },
+        async recheckVerifyStatus({ silent = false } = {}) {
+            if (this.recheckingVerify || !this.loggedIn) return;
+            this.recheckingVerify = true;
+            try {
+                const status = await getUserVerifyStatus(true);
+                if (!this.applyVerifyStatus(status, { silent, isRecheck: true })) return;
+                if (this.useWorker) {
+                    this.loadWorkerModel();
+                }
+            } finally {
+                this.recheckingVerify = false;
+            }
+        },
+        onVisibilityChange() {
+            this.syncContinuousRendering();
+            if (document.hidden) {
+                if (this.verifyRequired) {
+                    this.leftTabWhileVerifyRequired = true;
+                }
+                return;
+            }
+            this.onWindowReturn();
+        },
+        onWindowReturn() {
+            if (!this.loggedIn || !this.verifyRequired || this.recheckingVerify || document.hidden) return;
+            const pending = hasPendingVerifyWindow();
+            if (!this.leftTabWhileVerifyRequired && !pending) return;
+            // 若其他标签页已完成认证并写入本地缓存，直接解锁，不重复请求接口。
+            const cached = getCachedUserVerifyStatus();
+            if (cached?.verified) {
+                this.applyVerifyStatus(cached, { silent: true, isRecheck: true });
+                if (this.useWorker) this.loadWorkerModel();
+                return;
+            }
+            const now = Date.now();
+            const minGap = pending ? 3000 : 15000;
+            if (now - this.lastAutoRecheckAt < minGap) return;
+            this.lastAutoRecheckAt = now;
+            this.leftTabWhileVerifyRequired = false;
+            this.recheckVerifyStatus({ silent: true });
         },
         async resolveCompositeModel(signal) {
             const plan = this.modelPlan;
@@ -506,14 +624,14 @@ export default {
         setStandalone() {
             if (!this.wearOnBody) return;
             this.wearOnBody = false;
-            if (this.useWorker && this.loggedIn) this.loadWorkerModel();
+            if (this.useWorker && this.canLoadModel) this.loadWorkerModel();
         },
         selectRole(roleId) {
             const changed = !this.wearOnBody || this.activeRole !== roleId;
             this.wearOnBody = true;
             this.activeRole = roleId;
             this.$emit("role-change", roleId);
-            if (changed && this.useWorker && this.loggedIn) this.loadWorkerModel();
+            if (changed && this.useWorker && this.canLoadModel) this.loadWorkerModel();
         },
         onStageBgChange(val) {
             this.$store.commit("setPreferredStageBg", val);
@@ -521,7 +639,8 @@ export default {
         },
         onQualityChange(val) {
             this.$store.commit("setPreferredQuality", val);
-            if (this.useWorker && this.loggedIn) {
+            if (!this.canLoadModel) return;
+            if (this.useWorker) {
                 this.loadWorkerModel({ recreate: true });
             } else {
                 this.viewerVersion++;
@@ -530,7 +649,13 @@ export default {
         retry() {
             this.progress = null;
             this.errorMessage = "";
-            if (this.useWorker && this.loggedIn) {
+            if (!this.loggedIn) return;
+            if (!this.verifyChecked || this.verifyCheckError) {
+                this.ensureVerifiedAndLoad(true);
+                return;
+            }
+            if (this.verifyRequired) return;
+            if (this.useWorker) {
                 this.loadWorkerModel({ recreate: !this.workerPreview || this.needsFreshCanvas });
             } else {
                 this.viewerVersion++;
@@ -555,7 +680,7 @@ export default {
             }
         },
         async loadWorkerModel({ recreate = false } = {}) {
-            if (this.verifyRequired) return;
+            if (!this.canLoadModel) return;
             const seq = ++this.loadSeq;
             this.loadAbort?.abort();
             const controller = (this.loadAbort = new AbortController());
@@ -641,9 +766,16 @@ export default {
                     error?.response?.data?.msg ||
                     error?.message ||
                     (typeof error === "string" ? error : "MODEL_LOAD_FAILED");
-                if (code === 40301 || msg.includes("账号认证")) {
+                if (Number(code) === 40100 || Number(error?.status) === 401) {
+                    this.loggedIn = false;
+                    this.loading = false;
+                    await this.disposeWorkerPreview();
+                    return;
+                }
+                if (isVerifyAuthError(error)) {
                     this.verifyChecked = true;
                     this.verifyRequired = true;
+                    this.verifyCheckError = false;
                     this.loading = false;
                     await this.disposeWorkerPreview();
                     return;
@@ -685,6 +817,18 @@ export default {
         },
         onError(cause) {
             this.frameReady = false;
+            const status = Number(cause?.status || cause?.response?.status || 0);
+            const code = Number(cause?.code || cause?.response?.data?.code || 0);
+            if (code === 40100 || status === 401) {
+                this.loggedIn = false;
+                return;
+            }
+            if (isVerifyAuthError(cause)) {
+                this.verifyChecked = true;
+                this.verifyRequired = true;
+                this.verifyCheckError = false;
+                return;
+            }
             console.warn("ExteriorViewer error:", cause);
         },
         modelErrorKind(message) {

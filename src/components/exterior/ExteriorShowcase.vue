@@ -395,13 +395,15 @@ import responsivePagination from "@/mixins/responsive-pagination";
 import PvxSurface from "@/components/design/PvxSurface.vue";
 import PvxEmptyState from "@/components/design/PvxEmptyState.vue";
 import {
-    UC_AUTH_URL,
     createExteriorShowcase,
     deleteExteriorShowcase,
     getExteriorShowcase,
     getExteriorShowcasePost,
     getMyExteriorShowcase,
     getUserVerifyStatus,
+    isVerifyAuthError,
+    markUserUnverified,
+    openVerifyAuthPage,
     setExteriorShowcaseSticky,
     updateExteriorShowcase,
     uploadShowcaseImage,
@@ -609,8 +611,16 @@ export default {
                 User.toLogin();
                 return false;
             }
-            const status = await getUserVerifyStatus().catch(() => ({ verified: true }));
-            if (status?.verified) return true;
+            const status = await getUserVerifyStatus();
+            if (!status?.loggedIn) {
+                User.toLogin();
+                return false;
+            }
+            if (status.checkFailed) {
+                ElMessage.warning(status.errorMessage || this.$t("exterior.service.userInfoFailed"));
+                return false;
+            }
+            if (status.verified) return true;
             this.promptVerifyAuth();
             return false;
         },
@@ -625,7 +635,7 @@ export default {
                 }
             )
                 .then(() => {
-                    window.open(UC_AUTH_URL, "_blank", "noopener");
+                    openVerifyAuthPage();
                 })
                 .catch(() => {});
         },
@@ -704,9 +714,9 @@ export default {
                 }
                 await this.load(1);
             } catch (error) {
-                const code = error?.code || error?.response?.data?.code;
                 const msg = this.requestErrorMessage(error);
-                if (code === 40301 || msg.includes("账号认证")) {
+                if (isVerifyAuthError(error)) {
+                    markUserUnverified();
                     this.promptVerifyAuth();
                     return;
                 }
@@ -806,9 +816,9 @@ export default {
                 };
                 await this.load(1);
             } catch (error) {
-                const code = error?.code || error?.response?.data?.code;
                 const msg = this.requestErrorMessage(error);
-                if (code === 40301 || msg.includes("账号认证")) {
+                if (isVerifyAuthError(error)) {
+                    markUserUnverified();
                     this.promptVerifyAuth();
                     return;
                 }

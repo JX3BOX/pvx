@@ -290,7 +290,6 @@ import ExteriorStageHint from "./ExteriorStageHint.vue";
 import ExteriorWarehouseEntryDialog from "./ExteriorWarehouseEntryDialog.vue";
 import {
     BODY_TYPES,
-    CHARACTER_BOUND_DOMAINS,
     DOMAIN_META,
     MODEL_CAPABLE_DOMAINS,
     SLOT_LABELS,
@@ -300,12 +299,11 @@ import {
     parseExteriorDescription,
     resolveCanonicalShowcaseTarget,
     resolveExteriorAssetUrl,
-    resolveExteriorModelPlan,
 } from "./meta";
 import {
     addExteriorStar,
     getExteriorFavoriteCount,
-    prefetchExteriorModel,
+    preloadExteriorRuntime,
     removeExteriorStar,
 } from "@/service/exterior";
 
@@ -342,7 +340,6 @@ export default {
             starBusy: false,
             starStatusError: false,
             prefetchTimer: null,
-            prefetchedPlanSig: "",
         };
     },
     computed: {
@@ -570,8 +567,8 @@ export default {
         this.$store.dispatch("initPreferredRole");
         if (!this.item.local_preview) {
             this.loadStarStatus();
-            if (User.isLogin()) {
-                this.scheduleModelPrefetch(520);
+            if (this.canPreviewModel && User.isLogin()) {
+                this.scheduleRuntimePrefetch(520);
             }
         }
     },
@@ -587,37 +584,14 @@ export default {
                 exteriorModelPreviewKey: mode === "model" ? this.item.key : null,
             });
         },
-        scheduleModelPrefetch(delay = 360) {
+        scheduleRuntimePrefetch(delay = 520) {
             clearTimeout(this.prefetchTimer);
             if (this.item.local_preview || !this.canPreviewModel || !User.isLogin()) return;
             this.prefetchTimer = setTimeout(() => {
                 this.prefetchTimer = null;
-                this.prefetchActiveModel();
+                // 仅预加载 3D 渲染运行时代码，避免在用户未点击试穿前发出模型路径或鉴权请求。
+                preloadExteriorRuntime();
             }, delay);
-        },
-        prefetchActiveModel() {
-            if (this.item.local_preview || !this.canPreviewModel || !User.isLogin()) return;
-            const plan = resolveExteriorModelPlan(this.item, this.graphNodes, this.graphEdges);
-            if (!plan.targetKey) return;
-            // 礼盒自身无独立模型记录，需等待图谱返回拆解出的主成衣/单品后再预热，避免发出无效 404 请求。
-            if (plan.targetDomain === "bundle" && !this.graphEdges.length) return;
-            const standaloneDomains = new Set(["pendant", "weapon", "effect"]);
-            const isStandaloneDefault = standaloneDomains.has(plan.targetDomain);
-            const itemRoles = Array.isArray(this.item.roles)
-                ? this.item.roles.map(Number).filter((id) => [1, 2, 5, 6].includes(id))
-                : [];
-            const availableRoles = CHARACTER_BOUND_DOMAINS.has(plan.targetDomain) && itemRoles.length ? itemRoles : [1, 2, 5, 6];
-            const preferred = this.activeCoverRole || this.preferredRole || 2;
-            const role = isStandaloneDefault ? null : availableRoles.includes(preferred) ? preferred : availableRoles[0];
-            const sig = `${plan.targetKey}:${role || "solo"}:${plan.hairKey || ""}`;
-            if (this.prefetchedPlanSig === sig) return;
-            this.prefetchedPlanSig = sig;
-            // 进入详情页即静默预热渲染 Worker 代码块、原子模型地址与 .gltf 目录 JSON，显著降低点击 3D 试穿后的首帧等待。
-            import("@jx3box/jx3box-exterior/worker").catch(() => {});
-            prefetchExteriorModel(plan.targetKey, role);
-            if (role && plan.hairKey && plan.hairKey !== plan.targetKey) {
-                prefetchExteriorModel(plan.hairKey, role);
-            }
         },
         selectStageMedia(media) {
             this.selectedMediaId = media.id;
@@ -628,10 +602,6 @@ export default {
         onGraphLoaded({ nodes = [], edges = [] } = {}) {
             this.graphNodes = nodes;
             this.graphEdges = edges;
-            // 图谱到达后可拿到礼盒拆解目标与配套黑发，立刻静默预热最终 3D 资产。
-            if (!this.item.local_preview && User.isLogin()) {
-                this.scheduleModelPrefetch(80);
-            }
         },
         onModelRoleChange(role) {
             if (role) {
