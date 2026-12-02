@@ -8,6 +8,8 @@ export default {
     customize: "外观挑选与定制区",
     stage: "3D 试衣舞台",
     expandSide: "展开外观栏",
+    proRequired: "自由试衣间仅限 PRO 会员使用",
+    proCheckFailed: "会员状态查询失败，请稍后重试",
     room: "自由试衣间",
     loginTitle: "登录后解锁全套 3D 自由穿搭",
     loginDesc: "任意混搭全库外观、实时捏脸改体型，一键导出高清 PNG 试穿图",

@@ -141,15 +141,6 @@
         "index": "3",
         "submenus": [
             {
-                "path": "/market",
-                "label": "外观黑市",
-                "icon": "el-icon-files",
-                "key": "market",
-                "menuKey": "market",
-                "status": true,
-                "disabled": true
-            },
-            {
                 "path": "/pvg/manufacture",
                 "label": "技艺助手",
                 "icon": "el-icon-sugar",

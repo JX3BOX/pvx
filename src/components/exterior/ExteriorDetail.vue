@@ -50,6 +50,7 @@
 
                 <el-button
                     v-if="!item.local_preview && canPreviewModel"
+                    v-show="isPro"
                     type="primary"
                     @click="enterFittingRoom"
                 >
@@ -335,6 +336,7 @@ export default {
             selectedMediaId: "",
             graphNodes: [],
             graphEdges: [],
+            isPro: false,
             starred: false,
             favoriteCount: 0,
             starBusy: false,
@@ -563,12 +565,13 @@ export default {
             return links.sort((a, b) => a.tier - b.tier || a.name.localeCompare(b.name, this.$i18n.locale)).slice(0, 6);
         },
     },
-    created() {
+    async created() {
         this.$store.dispatch("initPreferredRole");
         if (!this.item.local_preview) {
             this.loadStarStatus();
             if (this.canPreviewModel && User.isLogin()) {
                 this.scheduleRuntimePrefetch(520);
+                this.isPro = await User.isPRO().catch(() => false);
             }
         }
     },

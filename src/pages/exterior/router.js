@@ -1,5 +1,9 @@
 import { createRouter, createWebHistory } from "vue-router";
 
+import { ElMessage } from "element-plus";
+import User from "@jx3box/jx3box-common/js/user";
+import { tGlobal as t } from "@jx3box/jx3box-ui/i18n";
+
 let catalogScrollPosition;
 
 function isCatalogList(route) {
@@ -24,6 +28,15 @@ const router = createRouter({
         {
             name: "exterior-studio",
             path: "/studio",
+            async beforeEnter(to, from) {
+                try {
+                    if (User.isLogin() && await User.isPRO()) return true;
+                    ElMessage.warning(t("exteriorStudio.proRequired"));
+                } catch {
+                    ElMessage.error(t("exteriorStudio.proCheckFailed"));
+                }
+                return from.matched.length ? false : { name: "exterior-list", replace: true };
+            },
             component: () => import("@/views/exterior/Studio.vue"),
             meta: { i18n: { title: "exterior.studio.title" } },
         },

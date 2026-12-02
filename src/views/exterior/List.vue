@@ -160,6 +160,7 @@
                             type="primary"
                             class="!m-0"
                             round
+                            v-show="isPro"
                             @click="enterFittingRoom"
                         >
                             <template #icon>
@@ -250,6 +251,7 @@
 </template>
 
 <script>
+import User from "@jx3box/jx3box-common/js/user";
 import { MoreFilled, Box, InfoFilled, MagicStick, Search, Star } from "@element-plus/icons-vue";
 import PvxSectionHeader from "@/components/design/PvxSectionHeader.vue";
 import { scrollHorizontally } from "@/utils/horizontal-wheel";
@@ -289,6 +291,7 @@ export default {
     },
     data() {
         return {
+            isPro: false,
             pageSize: PAGE_SIZE,
             rankingPreviewVisible: true,
             filterOpen: false,
@@ -407,9 +410,10 @@ export default {
             this.loadTotal();
         },
     },
-    created() {
+    async created() {
         this.$store.dispatch("initPreferredRole");
         this.loadCatalog();
+        if (User.isLogin()) this.isPro = await User.isPRO().catch(() => false);
     },
     activated() {
         this.rankingPreviewVisible = true;

@@ -13,6 +13,8 @@ export default {
     customize: "Chọn và tùy chỉnh ngoại trang",
     stage: "Sân khấu thử đồ 3D",
     expandSide: "Mở bảng ngoại trang",
+    proRequired: "Phòng thử đồ chỉ dành cho thành viên PRO.",
+    proCheckFailed: "Không thể xác minh tư cách thành viên. Vui lòng thử lại sau.",
     room: "Phòng thử đồ",
     loginTitle: "Đăng nhập để phối đồ 3D",
     loginDesc: "Phối ngoại trang, chỉnh mặt và vóc dáng trực tiếp rồi lưu ảnh PNG độ phân giải cao.",

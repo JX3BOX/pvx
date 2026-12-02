@@ -15,6 +15,8 @@ export default {
     customize: "Appearance selection and customization",
     stage: "3D fitting stage",
     expandSide: "Show appearances",
+    proRequired: "The fitting room is available to PRO members only.",
+    proCheckFailed: "Could not verify your membership. Please try again later.",
     room: "Fitting room",
     loginTitle: "Sign in to try on looks in 3D",
     loginDesc: "Mix appearances, customize your face and body in real time, and save a high-resolution PNG.",
