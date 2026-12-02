@@ -1,4 +1,5 @@
 import { $cms, $team, $next, $node } from "@jx3box/jx3box-common/js/api";
+import { getUserRoles as getBoundUserRoles } from "@/service/team";
 
 const client = location.href.includes("origin") ? "origin" : "std";
 
@@ -12,6 +13,13 @@ export function getUserInfo() {
 
 export function getUserRoles() {
     return $team().get(`api/team/my-game-roles?nopage`);
+}
+
+export async function getBoundTreasureRoles() {
+    const response = await getBoundUserRoles({ mute: true });
+    const list = response.data?.data?.list;
+    if (!Array.isArray(list)) throw new Error("Invalid bound character list response");
+    return list.filter(({ jx3id }) => jx3id && jx3id !== "0");
 }
 
 export function refreshAchievementsTask(data) {

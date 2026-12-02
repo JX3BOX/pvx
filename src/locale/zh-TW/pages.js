@@ -179,6 +179,7 @@ export default {
                 portraitTip: "豎屏畫卷會依可用寬度自動縮放",
                 roleLoadEmpty: "未取得有效角色資訊",
                 roleLoadFailed: "角色資訊載入失敗，請稍後重試",
+                roleRetry: "重試",
                 dataLoadFailed: "奇遇資料載入失敗，請稍後重試",
                 refreshSuccess: "畫卷重新整理成功",
                 refreshFailed: "畫卷重新整理失敗，請稍後重試",

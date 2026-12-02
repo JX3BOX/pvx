@@ -182,6 +182,7 @@ export default {
                 portraitTip: "The portrait scroll scales to the available width",
                 roleLoadEmpty: "No valid character information was found",
                 roleLoadFailed: "Failed to load characters. Please try again later.",
+                roleRetry: "Try again",
                 dataLoadFailed: "Failed to load adventure data. Please try again later.",
                 refreshSuccess: "Scroll refreshed",
                 refreshFailed: "Failed to refresh the scroll. Please try again later.",

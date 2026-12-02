@@ -18,7 +18,26 @@
                 </PvxEmptyState>
             </PvxSurface>
 
-            <PvxSurface v-else-if="noRole" class="m-pvx-treasure-state" padding="none">
+            <PvxSurface
+                v-else-if="roleStatus === 'loading'"
+                class="min-h-48"
+                padding="none"
+                v-loading="true"
+                aria-busy="true"
+            />
+
+            <PvxSurface v-else-if="roleStatus === 'error'" class="m-pvx-treasure-state" padding="none">
+                <PvxEmptyState :title="$t('pages.adventure.treasure.ui.roleLoadFailed')">
+                    <template #icon><WarningFilled /></template>
+                    <template #action>
+                        <PvxActionButton @click="loadRoles">
+                            {{ $t("pages.adventure.treasure.ui.roleRetry") }}
+                        </PvxActionButton>
+                    </template>
+                </PvxEmptyState>
+            </PvxSurface>
+
+            <PvxSurface v-else-if="roleStatus === 'empty'" class="m-pvx-treasure-state" padding="none">
                 <PvxEmptyState
                     :title="$t('pages.adventure.treasure.ui.noRole')"
                     :description="$t('pages.adventure.treasure.ui.noRoleDescription')"
@@ -74,7 +93,7 @@
 </template>
 
 <script>
-import { getUserRoles, refreshAchievementsTask } from "@/service/adventure/treasure/index.js";
+import { getBoundTreasureRoles, refreshAchievementsTask } from "@/service/adventure/treasure/index.js";
 import getData from "@/assets/js/treasure/index.js";
 import User from "@jx3box/jx3box-common/js/user";
 import { __Links, __Root } from "@/utils/config";
@@ -86,7 +105,7 @@ import PvxEmptyState from "@/components/design/PvxEmptyState.vue";
 import PvxPageShell from "@/components/design/PvxPageShell.vue";
 import PvxSurface from "@/components/design/PvxSurface.vue";
 import TreasureControlBar from "@/components/adventure/TreasureControlBar.vue";
-import { ArrowRight, UserFilled } from "@element-plus/icons-vue";
+import { ArrowRight, UserFilled, WarningFilled } from "@element-plus/icons-vue";
 export default {
     name: "portrait",
     inject: ["__imgRoot", "__imgPath"],
@@ -100,6 +119,7 @@ export default {
         PvxSurface,
         TreasureControlBar,
         UserFilled,
+        WarningFilled,
     },
     data: () => ({
         addClass: false,
@@ -107,7 +127,7 @@ export default {
         contentZoom: "",
         userAchievement: false,
         roleList: [],
-        noRole: false,
+        roleStatus: "loading",
         currentRole: "",
         currentCamp: "hq",
         roleInfo: {},
@@ -161,21 +181,16 @@ export default {
             window.location.href = this.login_url;
         },
         async loadRoles() {
-            this.loading = true;
+            this.roleStatus = "loading";
             try {
-                const res = await getUserRoles();
-                this.roleList = res.data?.data?.list?.filter((item) => !!item.player_id) || [];
-                this.noRole = !this.roleList.length;
-                if (this.roleList.length) {
-                    this.currentRole = this.roleList.find((item) => item.is_default_role) || this.roleList[0];
-                } else {
-                    this.$message.error(this.$t("pages.adventure.treasure.ui.roleLoadEmpty"));
-                }
-            } catch (error) {
-                this.noRole = true;
-                this.$message.error(this.$t("pages.adventure.treasure.ui.roleLoadFailed"));
-            } finally {
-                this.loading = false;
+                this.roleList = await getBoundTreasureRoles();
+            } catch {
+                this.roleStatus = "error";
+                return;
+            }
+            this.roleStatus = this.roleList.length ? "ready" : "empty";
+            if (this.roleStatus === "ready") {
+                this.currentRole = this.roleList.find((item) => item.is_default_role) || this.roleList[0];
             }
         },
         onRoleSet() {

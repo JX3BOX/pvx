@@ -179,6 +179,7 @@ export default {
                 portraitTip: "Cuộn dọc tự co giãn theo chiều rộng khả dụng",
                 roleLoadEmpty: "Không tìm thấy thông tin nhân vật hợp lệ",
                 roleLoadFailed: "Không tải được nhân vật. Vui lòng thử lại sau.",
+                roleRetry: "Thử lại",
                 dataLoadFailed: "Không tải được dữ liệu kỳ ngộ. Vui lòng thử lại sau.",
                 refreshSuccess: "Đã làm mới cuộn",
                 refreshFailed: "Không thể làm mới cuộn. Vui lòng thử lại sau.",
