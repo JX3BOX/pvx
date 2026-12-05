@@ -1,9 +1,9 @@
 <template>
-    <CommonHeader />
-    <Nav @statusChange="navStatusClass = $event" />
+    <CommonHeader v-if="!isAppEmbedded" />
+    <Nav v-if="!isAppEmbedded" @statusChange="navStatusClass = $event" />
     <Main
         class="c-pvx-exterior-main"
-        :class="navStatusClass"
+        :class="[navStatusClass, { 'is-app-embedded': isAppEmbedded }]"
         :without-right="true"
         :without-left="true"
         :without-bread="true"
@@ -20,7 +20,7 @@
         </div>
         <PvxBacktop color="#fff" bgColor="#5b5cf5" />
     </Main>
-    <CommonFooter />
+    <CommonFooter v-if="!isAppEmbedded" />
 </template>
 
 <script>
@@ -41,6 +41,9 @@ export default {
         return { navStatusClass: "is-regular" };
     },
     computed: {
+        isAppEmbedded() {
+            return this.$route.query.__env === "app";
+        },
         isStudio() {
             return this.$route.name === "exterior-studio";
         },
@@ -70,6 +73,10 @@ export default {
     });
 }
 
+.c-main.c-pvx-exterior-main.is-app-embedded {
+    margin-top: 0;
+}
+
 .c-pvx-exterior-main .m-main.p-exterior {
     padding: 0;
     background: #f6f8fa;
@@ -90,6 +97,10 @@ export default {
     @media (max-width: @phone) {
         padding: 14px 12px 28px;
     }
+}
+
+.is-app-embedded .p-exterior .m-exterior-shell--list > div {
+    padding: 0;
 }
 
 .p-exterior .m-exterior-shell--house > div,

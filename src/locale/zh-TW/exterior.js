@@ -1,4 +1,11 @@
 export default {
+    appSearchPlaceholder: "搜尋外觀名稱或俗稱",
+    more: "更多",
+    pullRefresh: "下拉重新整理",
+    releaseRefresh: "放開以重新整理",
+    refreshing: "正在重新整理…",
+    loadMore: "載入更多",
+    noMore: "已載入全部外觀",
     star: {
         favorites: "我的收藏",
         podium: "收藏金榜",

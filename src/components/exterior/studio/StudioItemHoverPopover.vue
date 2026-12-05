@@ -18,7 +18,7 @@
                 </div>
                 <router-link
                     :to="{ name: 'exterior-list', query: { id: item.key } }"
-                    target="_blank"
+                    :target="$route.query.__env === 'app' ? undefined : '_blank'"
                     class="u-detail-link"
                 >
                     <span>{{ $t('exteriorStudio.details') }}</span>

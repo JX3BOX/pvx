@@ -1,5 +1,5 @@
 <template>
-    <span v-if="label" class="m-ext-domain-badge" :style="{ color: domainMeta.color }">{{ label }}</span>
+    <span v-if="label" class="m-ext-domain-badge" :style="{ '--domain-color': domainMeta.color }">{{ label }}</span>
 </template>
 
 <script>
@@ -28,6 +28,7 @@ export default {
 @import (reference) "~@/assets/css/design-system/_tokens.less";
 
 .m-ext-domain-badge {
+    color: var(--domain-color);
     position: absolute;
     top: 10px;
     left: 10px;

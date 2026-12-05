@@ -447,7 +447,7 @@
                                 <router-link
                                     v-if="entry.linkable !== false"
                                     :to="{ name: 'exterior-list', query: { id: entry.key } }"
-                                    target="_blank"
+                                    :target="$route.query.__env === 'app' ? undefined : '_blank'"
                                     rel="noopener noreferrer"
                                     class="u-cap-name"
                                     :title="$t('exteriorStudio.detailsNamed', { name: entry.name })"
@@ -2262,6 +2262,9 @@ export default {
         },
         async copyShareUrl() {
             const url = new URL(window.location.href);
+            url.searchParams.delete("__env");
+            url.searchParams.delete("__theme");
+            url.searchParams.delete("__token");
             url.searchParams.set("role", String(this.activeRole));
             if (this.faceStyle === "meta") url.searchParams.set("face", "meta");
             else url.searchParams.delete("face");

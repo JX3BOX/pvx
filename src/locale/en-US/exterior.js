@@ -1,4 +1,11 @@
 export default {
+    appSearchPlaceholder: "Search outfits or aliases",
+    more: "More",
+    pullRefresh: "Pull to refresh",
+    releaseRefresh: "Release to refresh",
+    refreshing: "Refreshing…",
+    loadMore: "Load more",
+    noMore: "All appearances loaded",
     star: {
         favorites: "My favorites",
         podium: "Most favorited",

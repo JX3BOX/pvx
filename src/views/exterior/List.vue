@@ -1,6 +1,13 @@
 <!-- 外观大全列表页：精简真实外观分类、按用户角色自动匹配默认封面体型、支持切换体型与俗称检索。 -->
 <template>
-    <div class="m-ext-list-page">
+    <div
+        class="m-ext-list-page"
+        :class="appThemeClass"
+        @touchstart.passive="startPull"
+        @touchmove="movePull"
+        @touchend="finishPull"
+        @touchcancel="cancelPull"
+    >
         <PvxSurface padding="none" radius="medium" class="m-ext-toolbar">
             <div class="m-ext-toolbar__top">
                 <div class="m-ext-domains" role="tablist" :aria-label="$t('exterior.category')">
@@ -18,7 +25,25 @@
                     </button>
                 </div>
 
+                <button v-if="appThemeClass" type="button" class="u-ext-tool u-ext-back" :aria-label="$t('exteriorStudio.back')" @click="goAppBack">
+                    <ArrowLeft aria-hidden="true" />
+                </button>
+                <button
+                    v-if="appThemeClass"
+                    type="button"
+                    class="u-ext-filter"
+                    :class="{ 'is-open': filterOpen && sheetMode === 'filter', 'has-filter': selectedRole !== defaultRole }"
+                    :aria-label="$t('exterior.filter')"
+                    aria-haspopup="dialog"
+                    :aria-expanded="filterOpen && sheetMode === 'filter'"
+                    @click="openAppFilter"
+                >
+                    <svg viewBox="0 0 24 24" aria-hidden="true" class="u-ext-app-filter-icon">
+                        <path d="M4.5 5H19.5L13.75 12V18.25L10.25 20V12L4.5 5Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
+                    </svg>
+                </button>
                 <el-popover
+                    v-else
                     v-model:visible="filterOpen"
                     trigger="click"
                     placement="bottom"
@@ -68,12 +93,25 @@
                     </div>
                 </el-popover>
 
+                <button
+                    v-if="appThemeClass"
+                    type="button"
+                    class="u-ext-tool u-ext-more"
+                    :class="{ 'is-open': filterOpen && sheetMode === 'more' }"
+                    aria-haspopup="dialog"
+                    :aria-label="$t('exterior.more')"
+                    :aria-expanded="filterOpen && sheetMode === 'more'"
+                    @click="openAppMore"
+                >
+                    <MoreFilled aria-hidden="true" />
+                </button>
                 <div class="m-ext-search-box">
                     <el-input
                         v-model="searchInput"
                         clearable
+                        :aria-label="$t('exterior.searchPlaceholder')"
                         class="u-search-input"
-                        :placeholder="$t('exterior.searchPlaceholder')"
+                        :placeholder="$t(appThemeClass ? 'exterior.appSearchPlaceholder' : 'exterior.searchPlaceholder')"
                         @input="onSearchInput"
                         @keyup.enter="applySearch"
                         @clear="applySearch"
@@ -86,6 +124,10 @@
             </div>
         </PvxSurface>
 
+        <div v-if="appThemeClass && (pullDistance || refreshing || refreshError)" class="m-ext-scroll-status" role="status">
+            <button v-if="refreshError && !pullDistance && !refreshing" type="button" @click="refreshCatalog">{{ refreshError }} · {{ $t("exterior.retry") }}</button>
+            <span v-else>{{ $t(refreshing ? "exterior.refreshing" : pullDistance >= pullThreshold ? "exterior.releaseRefresh" : "exterior.pullRefresh") }}</span>
+        </div>
         <PvxSurface
             v-if="subcategories.length > 1"
             class="m-ext-subcats"
@@ -116,7 +158,7 @@
             </button>
         </PvxSurface>
 
-        <PvxSurface padding="medium" class="m-ext-ranking-panel">
+        <PvxSurface v-if="!appThemeClass" padding="medium" class="m-ext-ranking-panel">
             <PvxSectionHeader :title="$t('exterior.star.podium')">
                 <template #action>
                     <button
@@ -142,20 +184,23 @@
                             </template>
                             {{ $t("exterior.star.favorites") }}
                         </el-button>
-                        <el-button
-                            tag="a"
-                            class="!m-0"
-                            plain
-                            round
-                            :href="$router.resolve({ name: 'exterior-house' }).href"
-                            target="_blank"
-                            rel="noopener"
-                        >
-                            <template #icon>
-                                <Box aria-hidden="true" />
-                            </template>
-                            {{ $t("exterior.warehouse.title") }}
-                        </el-button>
+                        <router-link :to="{ name: 'exterior-house' }" custom v-slot="{ href, navigate }">
+                            <el-button
+                                tag="a"
+                                class="!m-0"
+                                plain
+                                round
+                                :href="href"
+                                :target="$route.query.__env === 'app' ? undefined : '_blank'"
+                                rel="noopener"
+                                @click="navigate"
+                            >
+                                <template #icon>
+                                    <Box aria-hidden="true" />
+                                </template>
+                                {{ $t("exterior.warehouse.title") }}
+                            </el-button>
+                        </router-link>
                         <el-button
                             type="primary"
                             class="!m-0"
@@ -195,13 +240,16 @@
                 </template>
             </PvxSectionHeader>
 
-            <div v-loading="loading" class="m-ext-gallery-body">
+            <div v-loading="loading && !appThemeClass" class="m-ext-gallery-body" :aria-busy="loading">
                 <PvxEmptyState v-if="listError" :title="$t('exterior.loadError')" :description="listError" illustrated>
                     <template #action>
                         <el-button type="primary" @click="loadCatalog">{{ $t("exterior.retry") }}</el-button>
                     </template>
                 </PvxEmptyState>
 
+                <div v-else-if="appThemeClass && loading && !items.length" class="m-ext-grid" aria-hidden="true">
+                    <div v-for="n in 6" :key="n" class="m-ext-app-placeholder"><span /></div>
+                </div>
                 <div v-else-if="items.length" class="m-ext-grid">
                     <ExteriorCard
                         v-for="item in items"
@@ -218,7 +266,13 @@
                     </template>
                 </PvxEmptyState>
 
-                <div v-if="items.length && (page > 1 || nextCursor !== null)" class="m-ext-footer">
+                <div v-if="appThemeClass && items.length && !refreshing && !refreshError" class="m-ext-scroll-status" role="status">
+                    <span v-if="loading">{{ $t("exterior.star.loading") }}</span>
+                    <button v-else-if="appendError" type="button" @click="loadMore">{{ appendError }} · {{ $t("exterior.retry") }}</button>
+                    <button v-else-if="nextCursor !== null" :ref="observeMore" type="button" @click="loadMore">{{ $t("exterior.loadMore") }}</button>
+                    <span v-else>{{ $t("exterior.noMore") }}</span>
+                </div>
+                <div v-else-if="!appThemeClass && items.length && (page > 1 || nextCursor !== null)" class="m-ext-footer">
                     <nav class="m-ext-cursor-pager" :aria-label="$t('exterior.pagination')">
                         <el-button v-if="page > 2" round :disabled="loading" @click="goFirstPage">{{ $t("exterior.firstPage") }}</el-button>
                         <el-button round :disabled="page <= 1 || loading" @click="goPrevPage">{{ $t("exterior.previousPage") }}</el-button>
@@ -239,24 +293,41 @@
             </div>
         </PvxSurface>
 
+        <ExteriorAppSheet
+            v-if="appThemeClass"
+            v-model="filterOpen"
+            :class="appThemeClass"
+            :role-options="bodyTypes"
+            :draft-role="draftRole"
+            :selected-role="selectedRole"
+            :hint="bodyTypeHint"
+            :mode="sheetMode"
+            :is-pro="isPro"
+            @navigate="openSheetDestination"
+            @select="draftRole = $event"
+            @reset="resetFilterEdit"
+            @confirm="applyFilterEdit"
+        />
         <ExteriorStarDrawer
             v-for="drawer in starDrawers"
             :key="drawer"
             :view="drawer"
+            :class="appThemeClass"
             :model-value="activeDrawer === drawer"
             @update:model-value="closeStarDrawer(drawer, $event)"
-            @ranking-loaded="$refs.podium.updatePreview($event)"
+            @ranking-loaded="$refs.podium?.updatePreview($event)"
         />
     </div>
 </template>
 
 <script>
 import User from "@jx3box/jx3box-common/js/user";
-import { MoreFilled, Box, InfoFilled, MagicStick, Search, Star } from "@element-plus/icons-vue";
+import { ArrowLeft, MoreFilled, Box, InfoFilled, MagicStick, Search, Star } from "@element-plus/icons-vue";
 import PvxSectionHeader from "@/components/design/PvxSectionHeader.vue";
 import { scrollHorizontally } from "@/utils/horizontal-wheel";
 import PvxSurface from "@/components/design/PvxSurface.vue";
 import PvxEmptyState from "@/components/design/PvxEmptyState.vue";
+import ExteriorAppSheet from "@/components/exterior/ExteriorAppSheet.vue";
 import ExteriorCard from "@/components/exterior/ExteriorCard.vue";
 import ExteriorStarDrawer from "@/components/exterior/ExteriorStarDrawer.vue";
 import ExteriorStarList from "@/components/exterior/ExteriorStarList.vue";
@@ -276,6 +347,7 @@ const PAGE_SIZE = 30;
 export default {
     name: "ExteriorList",
     components: {
+        ArrowLeft,
         MoreFilled,
         Box,
         InfoFilled,
@@ -286,6 +358,7 @@ export default {
         ExteriorStarDrawer,
         PvxSurface,
         PvxEmptyState,
+        ExteriorAppSheet,
         ExteriorCard,
         ExteriorStarList,
     },
@@ -295,6 +368,13 @@ export default {
             pageSize: PAGE_SIZE,
             rankingPreviewVisible: true,
             filterOpen: false,
+            sheetMode: "filter",
+            pullOrigin: null,
+            pullDistance: 0,
+            pullThreshold: 64,
+            refreshing: false,
+            refreshError: "",
+            appendError: "",
             draftRole: null,
             bodyTypes: BODY_TYPES,
             starDrawers: ["favorites", "ranking"],
@@ -317,6 +397,10 @@ export default {
         };
     },
     computed: {
+        appThemeClass() {
+            if (this.$route.query.__env !== "app") return "";
+            return this.$route.query.__theme === "dark" ? "m-ext-app-dark" : "m-ext-app-light";
+        },
         defaultRole() {
             return this.$store.state.characterRole?.role || 2;
         },
@@ -417,12 +501,17 @@ export default {
     },
     activated() {
         this.rankingPreviewVisible = true;
+        if (this.moreButton) this.observeMore(this.moreButton);
     },
     deactivated() {
+        this.cancelPull();
+        this.moreObserver?.disconnect();
+        this.filterOpen = false;
         // 保留榜单高度，让路由返回时能恢复列表的滚动位置。
         if (this.$route.name !== "exterior-studio") this.rankingPreviewVisible = false;
     },
     beforeUnmount() {
+        this.moreObserver?.disconnect();
         clearTimeout(this.searchTimer);
         this.listRequest++;
         this.listAbort?.abort();
@@ -436,6 +525,29 @@ export default {
                 query: { role: this.selectedRole },
                 state: { preserveCatalogRole: true },
             });
+        },
+        openSheetDestination(destination) {
+            if (destination === "house") return this.$router.push({ name: "exterior-house" });
+            if (destination === "studio") return this.enterFittingRoom();
+            this.openStarDrawer(destination);
+        },
+        goAppBack() {
+            if (window.parent !== window) {
+                window.parent.postMessage({ type: "jx3box:webview-close" }, "*");
+            } else if (window.history.length > 1) {
+                this.$router.back();
+            } else {
+                window.location.assign("/pvx/");
+            }
+        },
+        openAppMore() {
+            this.sheetMode = "more";
+            this.filterOpen = true;
+        },
+        openAppFilter() {
+            this.sheetMode = "filter";
+            this.beginFilterEdit();
+            this.filterOpen = true;
         },
         beginFilterEdit() {
             this.draftRole = this.selectedRole;
@@ -503,6 +615,54 @@ export default {
                 if (this.countRequest === request) this.countRequest = null;
             }
         },
+        startPull(event) {
+            if (!this.appThemeClass || window.scrollY > 0 || this.filterOpen || this.activeDrawer || this.refreshing || event.touches.length !== 1) return;
+            const { clientX, clientY } = event.touches[0];
+            this.pullOrigin = { x: clientX, y: clientY };
+        },
+        movePull(event) {
+            if (!this.pullOrigin) return;
+            const { clientX, clientY } = event.touches[0];
+            const dy = clientY - this.pullOrigin.y;
+            if (event.touches.length !== 1 || dy < 0 || Math.abs(clientX - this.pullOrigin.x) > dy || window.scrollY > 0) {
+                this.cancelPull();
+                return;
+            }
+            if (dy && event.cancelable) event.preventDefault();
+            this.pullDistance = Math.min(100, dy);
+        },
+        finishPull() {
+            const shouldRefresh = this.pullDistance >= this.pullThreshold;
+            this.cancelPull();
+            if (shouldRefresh) this.refreshCatalog();
+        },
+        cancelPull() {
+            this.pullOrigin = null;
+            this.pullDistance = 0;
+        },
+        refreshCatalog() {
+            if (this.refreshing) return;
+            if (!this.categories.length) this.loadCategories();
+            this.loadTotal();
+            return this.loadList(1, "refresh");
+        },
+        observeMore(button) {
+            this.moreButton = button;
+            if (!button) {
+                this.moreObserver?.disconnect();
+                return;
+            }
+            if (!this.moreObserver && typeof IntersectionObserver !== "undefined") {
+                this.moreObserver = new IntersectionObserver(([entry]) => {
+                    if (entry.isIntersecting && entry.target === this.moreButton && entry.target.isConnected) this.loadMore();
+                }, { rootMargin: "0px 0px 120px" });
+            }
+            this.moreObserver?.observe(button);
+        },
+        loadMore() {
+            if (this.loading || this.nextCursor === null) return;
+            return this.loadList(this.page + 1, "append");
+        },
         scrollTopSmooth() {
             if (typeof window !== "undefined") {
                 window.scrollTo({ top: 0, behavior: "smooth" });
@@ -525,14 +685,17 @@ export default {
             this.loadList(targetPage);
             this.scrollTopSmooth();
         },
-        async loadList(targetPage = 1) {
+        async loadList(targetPage = 1, mode = "replace") {
             const request = ++this.listRequest;
             this.listAbort?.abort();
             const controller = (this.listAbort = new AbortController());
             this.loading = true;
+            this.refreshing = mode === "refresh";
+            this.appendError = "";
+            this.refreshError = "";
             this.listError = "";
             try {
-                const cursor = this.cursors[targetPage - 1] || 0;
+                const cursor = mode === "append" ? this.nextCursor : this.cursors[targetPage - 1] || 0;
                 const params = {
                     ...this.filters,
                     cursor: cursor > 0 ? cursor : undefined,
@@ -542,7 +705,13 @@ export default {
                 if (targetPage === 1 && nextCursor === null) {
                     this.total = list.length;
                 }
-                this.items = list;
+                if (mode === "append") {
+                    const keys = new Set(this.items.map((item) => item.key));
+                    this.items.push(...list.filter((item) => !keys.has(item.key)));
+                } else {
+                    this.items = list;
+                }
+                if (targetPage === 1) this.cursors = [0];
                 this.page = targetPage;
                 this.nextCursor = nextCursor ?? null;
                 if (nextCursor !== null && nextCursor !== undefined) {
@@ -550,9 +719,15 @@ export default {
                 }
             } catch (error) {
                 if (request !== this.listRequest || controller.signal.aborted) return;
-                this.listError = error.code ? `${error.message} (${error.code})` : this.$t("exterior.requestError");
+                const message = error.code ? `${error.message} (${error.code})` : this.$t("exterior.requestError");
+                if (mode === "append") this.appendError = message;
+                else if (mode === "refresh" && this.items.length) this.refreshError = message;
+                else this.listError = message;
             } finally {
-                if (request === this.listRequest) this.loading = false;
+                if (request === this.listRequest) {
+                    this.loading = false;
+                    this.refreshing = false;
+                }
             }
         },
     },
@@ -946,4 +1121,5 @@ export default {
     }
 }
 
+@import "~@/assets/css/modules/exterior-app-list.less";
 </style>

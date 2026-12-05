@@ -2,16 +2,11 @@
 <template>
     <router-link
         :to="{ name: 'exterior-list', query: { id: item.key } }"
-        target="_blank"
+        :target="isAppList ? undefined : '_blank'"
         rel="noopener"
         class="m-ext-card group"
     >
         <div class="m-ext-card__stage">
-            <ExteriorDomainBadge v-if="showDomainBadge" :item="item" />
-            <span v-if="statusBadge" class="m-ext-card__status" :class="`is-${statusBadge.tone}`">
-                {{ statusBadge.label }}
-            </span>
-
             <el-image
                 v-if="coverUrl"
                 :key="coverUrl"
@@ -50,12 +45,19 @@
 
         <div class="m-ext-card__body">
             <div class="m-ext-card__title-row">
-                <img v-if="itemIconUrl" :src="itemIconUrl" alt="" loading="lazy" class="m-ext-card__icon" />
+                <img v-if="itemIconUrl && !isAppList" :src="itemIconUrl" alt="" loading="lazy" class="m-ext-card__icon" />
                 <h3 class="m-ext-card__name">{{ item.name || item.game_name || item.key }}</h3>
             </div>
             <p v-if="primaryAlias" class="m-ext-card__alias" :title="allAliasesText">
+                <img v-if="isAppList && itemIconUrl" :src="itemIconUrl" alt="" loading="lazy" class="m-ext-card__icon" />
                 {{ primaryAlias }}
             </p>
+            <div v-if="showDomainBadge || statusBadge" class="m-ext-card__tags">
+                <ExteriorDomainBadge v-if="showDomainBadge" :item="item" />
+                <span v-if="statusBadge" class="m-ext-card__status" :class="`is-${statusBadge.tone}`">
+                    {{ statusBadge.label }}
+                </span>
+            </div>
         </div>
     </router-link>
 </template>
@@ -74,6 +76,9 @@ export default {
         showDomainBadge: { type: Boolean, default: false },
     },
     computed: {
+        isAppList() {
+            return this.$route.query.__env === "app";
+        },
         hasIcon() {
             return Number(this.item.icon_id) > 0;
         },
@@ -109,6 +114,7 @@ export default {
 @import (reference) "~@/assets/css/design-system/_tokens.less";
 
 .m-ext-card {
+    position: relative;
     display: flex;
     flex-direction: column;
     min-width: 0;
@@ -136,6 +142,8 @@ export default {
         }
     }
 }
+
+.m-ext-card__tags { display: contents; }
 
 .m-ext-card__stage {
     position: relative;

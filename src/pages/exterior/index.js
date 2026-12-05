@@ -1,10 +1,30 @@
 // 1.Create APP
 import { createApp } from "vue";
 import App from "@/views/exterior/Exterior.vue";
+import User from "@jx3box/jx3box-common/js/user";
+import { refreshTokenIfNeeded, syncActiveAuthToken } from "@jx3box/jx3box-ui/src/utils/auth-token-refresh";
 const app = createApp(App);
 
 // 2.Router
 import router from "./router";
+const entryParams = new URLSearchParams(window.location.search);
+const isAppEmbedded = entryParams.get("__env") === "app";
+const appToken = isAppEmbedded && entryParams.get("__token");
+if (appToken) {
+    // 内嵌模式不挂载公共页头，由入口先接收 App 登录态。
+    sessionStorage.setItem("__token", appToken);
+    syncActiveAuthToken(appToken);
+    const previousUid = User.getInfo()?.uid;
+    refreshTokenIfNeeded({ force: true })
+        .then(async (refreshed) => {
+            if (refreshed && User.getInfo()?.uid !== previousUid) {
+                await router.isReady();
+                window.location.reload();
+            }
+        })
+        .catch(() => false);
+}
+
 app.use(router);
 
 // 3.Store
@@ -81,4 +101,8 @@ for (const [key, component] of Object.entries(ElementPlusIconsVue)) {
 import "@/assets/css/tailwind.css";
 
 // Final.Mount DOM
-app.mount("#app");
+if (isAppEmbedded) {
+    router.isReady().then(() => app.mount("#app"));
+} else {
+    app.mount("#app");
+}

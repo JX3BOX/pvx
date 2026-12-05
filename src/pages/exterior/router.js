@@ -50,6 +50,14 @@ const router = createRouter({
     },
 });
 
+router.beforeEach((to, from) => {
+    const previous = from.query.__env === "app" ? from.query : to.redirectedFrom?.query;
+    const { __env = previous?.__env, __theme = previous?.__theme, __token, ...query } = to.query;
+    if (__env === "app" && (to.query.__env !== "app" || to.query.__theme !== __theme || __token !== undefined)) {
+        return { path: to.path, query: { ...query, __env, __theme }, hash: to.hash };
+    }
+});
+
 router.beforeResolve((to, from) => {
     if (isCatalogList(from) && !isCatalogList(to)) {
         catalogScrollPosition =

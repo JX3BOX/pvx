@@ -1,4 +1,11 @@
 export default {
+    appSearchPlaceholder: "搜索外观名称或俗称",
+    more: "更多",
+    pullRefresh: "下拉刷新",
+    releaseRefresh: "松开刷新",
+    refreshing: "正在刷新…",
+    loadMore: "加载更多",
+    noMore: "已加载全部外观",
     star: {
         favorites: "我的收藏",
         podium: "收藏金榜",

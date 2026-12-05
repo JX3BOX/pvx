@@ -1,4 +1,11 @@
 export default {
+    appSearchPlaceholder: "Tìm tên hoặc biệt danh ngoại trang",
+    more: "Thêm",
+    pullRefresh: "Kéo xuống để làm mới",
+    releaseRefresh: "Thả để làm mới",
+    refreshing: "Đang làm mới…",
+    loadMore: "Tải thêm",
+    noMore: "Đã tải hết ngoại trang",
     star: {
         favorites: "Yêu thích của tôi",
         podium: "Top được yêu thích nhất",
