@@ -1,4 +1,3 @@
-<!-- 新版双模式外观仓库：支持囤货理财与自用穿搭分账、分币种资产总览、多件批次入库、分批出售盈亏及角色绑定分组管理。 -->
 <template>
     <div class="m-ext-house-page">
         <ExteriorBackNav :to="{ name: 'exterior-list' }" />
@@ -14,6 +13,7 @@
                         type="button"
                         class="u-curr-btn"
                         :class="{ 'is-active': activeCurrency === 'cny' }"
+                        :aria-pressed="activeCurrency === 'cny'"
                         @click="activeCurrency = 'cny'"
                     >
                         {{ $t('exterior.warehouse.cny') }}
@@ -22,6 +22,7 @@
                         type="button"
                         class="u-curr-btn"
                         :class="{ 'is-active': activeCurrency === 'gold' }"
+                        :aria-pressed="activeCurrency === 'gold'"
                         @click="activeCurrency = 'gold'"
                     >
                         {{ $t('exterior.warehouse.gold') }}
@@ -98,6 +99,7 @@
                         type="button"
                         class="u-tab-btn"
                         :class="{ 'is-active': activeTab === 'holding' }"
+                        :aria-pressed="activeTab === 'holding'"
                         @click="switchTab('holding')"
                     >
                         {{ $t("exterior.warehouse.holdingTab") }}
@@ -106,6 +108,7 @@
                         type="button"
                         class="u-tab-btn"
                         :class="{ 'is-active': activeTab === 'sales' }"
+                        :aria-pressed="activeTab === 'sales'"
                         @click="switchTab('sales')"
                     >
                         {{ $t("exterior.warehouse.salesTab") }}
@@ -294,6 +297,7 @@
                             illustrated
                         />
 
+
                         <el-table v-else :data="sales" class="w-full" stripe>
                             <el-table-column :label="$t('exteriorHouse.appearance')" min-width="220">
                                 <template #default="{ row }">
@@ -378,15 +382,21 @@
         />
 
         <!-- 分批出售弹窗 -->
-        <el-dialog class="m-house-dialog" v-model="sellDialogVisible" :title="$t('exterior.warehouse.checkout')" width="min(500px, 94vw)" append-to-body>
+        <el-dialog
+            v-model="sellDialogVisible"
+            class="m-house-dialog m-house-sell-dialog"
+            :title="$t('exterior.warehouse.checkout')"
+            width="min(500px, 94vw)"
+            append-to-body
+        >
             <template v-if="sellingItem">
                 <div class="m-sell-header">
                     <img v-if="itemCover(sellingItem)" :src="itemCover(sellingItem)" alt="" />
                     <div class="min-w-0 flex-1">
-                        <div class="truncate text-base font-bold text-slate-800">
+                        <div class="u-sell-name truncate text-base font-bold text-slate-800">
                             {{ sellingItem.exterior?.name || sellingItem.exterior_key }}
                         </div>
-                        <div class="mt-0.5 text-xs text-slate-500">
+                        <div class="u-sell-meta mt-0.5 text-xs text-slate-500">
                             {{ $t('exteriorHouse.saleHeader', { remaining: sellingItem.remaining, price: formatMoney(sellingItem.in_price, sellingItem.currency) }) }}
                         </div>
                     </div>
@@ -470,9 +480,10 @@
         <!-- 分组与绑定角色管理抽屉 -->
         <el-drawer
             v-model="groupDrawerVisible"
+            class="m-house-group-drawer"
             :title="$t('exterior.warehouse.manageGroups')"
-            header-class="m-exterior-drawer-header"
             body-class="m-exterior-drawer-body"
+            header-class="m-exterior-drawer-header"
             size="min(100%, 460px)"
             append-to-body
         >
@@ -508,7 +519,7 @@
                 </PvxSurface>
 
                 <PvxEmptyState v-if="!groups.length" :title="$t('exteriorHouse.emptyGroups')" illustrated />
-                <div v-else class="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white">
+                <div v-else class="m-house-group-list divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white">
                     <div v-for="grp in groups" :key="grp.id" class="flex items-center justify-between gap-2 px-3 py-2.5 text-sm sm:gap-3 sm:px-4">
                         <div class="min-w-0 flex-1">
                             <div class="flex flex-wrap items-center gap-1.5">
@@ -525,856 +536,23 @@
                 </div>
             </div>
         </el-drawer>
+
     </div>
 </template>
 
 <script>
-import ExteriorWarehouseEntryDialog from "@/components/exterior/ExteriorWarehouseEntryDialog.vue";
-import ExteriorBackNav from "@/components/exterior/ExteriorBackNav.vue";
 import { FolderOpened, Plus, Search } from "@element-plus/icons-vue";
-import { ElMessage, ElMessageBox } from "element-plus";
-import User from "@jx3box/jx3box-common/js/user";
+import ExteriorBackNav from "@/components/exterior/ExteriorBackNav.vue";
+import ExteriorWarehouseEntryDialog from "@/components/exterior/ExteriorWarehouseEntryDialog.vue";
 import PvxEmptyState from "@/components/design/PvxEmptyState.vue";
-import responsivePagination from "@/mixins/responsive-pagination";
 import PvxSurface from "@/components/design/PvxSurface.vue";
-import { BODY_LABEL_MAP, formatWarehouseMoney, localizedExteriorLabel, normalizeBodyType, pickExteriorCover } from "@/components/exterior/meta";
-import { getUserRoles } from "@/service/team";
-import {
-    createWarehouseGroup,
-    deleteWarehouseGroup,
-    deleteWarehouseItem,
-    getExteriorsDetail,
-    getWarehouseGroups,
-    getWarehouseItems,
-    getWarehouseSales,
-    getWarehouseSummary,
-    sellWarehouseItem,
-    undoWarehouseSale,
-    updateWarehouseGroup,
-    updateWarehouseItem,
-} from "@/service/exterior";
-
-const roundMoney = (val) => Math.round((Number(val || 0) + Number.EPSILON) * 100) / 100;
-const todayIso = () => new Date().toISOString().slice(0, 10);
-
-const EMPTY_SUMMARY = () => ({
-    cny: {
-        invest: { holding_lots: 0, holding_quantity: 0, holding_cost: 0, sold_count: 0, sold_quantity: 0, realized_revenue: 0, realized_cost: 0, total_fee: 0, realized_profit: 0, profit_rate: 0 },
-        self_use: { lots: 0, quantity: 0, total_cost: 0 },
-    },
-    gold: {
-        invest: { holding_lots: 0, holding_quantity: 0, holding_cost: 0, sold_count: 0, sold_quantity: 0, realized_revenue: 0, realized_cost: 0, total_fee: 0, realized_profit: 0, profit_rate: 0 },
-        self_use: { lots: 0, quantity: 0, total_cost: 0 },
-    },
-});
+import pageOptions from "./shared/house-options";
 
 export default {
-    mixins: [responsivePagination],
     name: "ExteriorHouse",
-    components: {
-        ExteriorBackNav,
-        ExteriorWarehouseEntryDialog,
-        FolderOpened,
-        Plus,
-        PvxEmptyState,
-        PvxSurface,
-        Search,
-    },
-    data() {
-        return {
-            loggedIn: User.isLogin(),
-            activeCurrency: "cny",
-            activeTab: "holding",
-            summary: EMPTY_SUMMARY(),
-            groups: [],
-            userRoles: [],
-            items: [],
-            itemsLoading: false,
-            filterGroup: "all",
-            filterPurpose: "",
-            filterStatus: "holding",
-            filterKeyword: "",
-            keywordTimer: null,
-            sales: [],
-            salesLoading: false,
-            saleChannel: "",
-            salesPage: 1,
-            salesPer: 20,
-            salesTotal: 0,
-
-            sellDialogVisible: false,
-            sellingItem: null,
-            sellSaving: false,
-            sellForm: {
-                quantity: 1,
-                out_price: 0,
-                fee: 0,
-                autoWblFee: true,
-                channel: "wbl",
-                out_date: todayIso(),
-                remark: "",
-            },
-
-            groupDrawerVisible: false,
-            groupSaving: false,
-            groupForm: {
-                id: null,
-                name: "",
-                role_id: null,
-                remark: "",
-            },
-        };
-    },
-    computed: {
-        preferredRole() {
-            return this.$store.state.preferredRole || 2;
-        },
-        currencyLabel() {
-            return this.activeCurrency === "cny" ? this.$t("exteriorHouse.cnyName") : this.$t("exterior.warehouse.gold");
-        },
-        currencySummary() {
-            return this.summary[this.activeCurrency] || EMPTY_SUMMARY()[this.activeCurrency];
-        },
-        totalStock() {
-            return this.currencySummary.invest.holding_quantity + this.currencySummary.self_use.quantity;
-        },
-        sellPreview() {
-            if (!this.sellingItem) return { cost: 0, revenue: 0, fee: 0, profit: 0, rate: 0 };
-            const qty = Number(this.sellForm.quantity) || 1;
-            const cost = roundMoney(qty * Number(this.sellingItem.in_price));
-            const revenue = roundMoney(qty * (Number(this.sellForm.out_price) || 0));
-            const fee = this.sellForm.autoWblFee
-                ? roundMoney(revenue * 0.05)
-                : roundMoney(Number(this.sellForm.fee) || 0);
-            const profit = roundMoney(revenue - cost - fee);
-            const rate = cost > 0 ? roundMoney((profit / cost) * 100) : 0;
-            return { cost, revenue, fee, profit, rate };
-        },
-    },
-    watch: {
-        activeCurrency() {
-            if (!this.loggedIn) return;
-            if (this.activeTab === "sales") this.loadSales(1);
-            else this.loadItems();
-        },
-        "sellForm.autoWblFee"(enabled) {
-            if (enabled) this.syncAutoFee();
-        },
-        "sellForm.quantity"() {
-            if (this.sellForm.autoWblFee) this.syncAutoFee();
-        },
-        "sellForm.out_price"() {
-            if (this.sellForm.autoWblFee) this.syncAutoFee();
-        },
-        "$route.query.add"(key) {
-            if (key && this.loggedIn) this.handleAddQueryKey(String(key));
-        },
-    },
-    created() {
-        this.$store.dispatch("initPreferredRole");
-        if (this.loggedIn) {
-            this.loadAll();
-            if (this.$route.query.add) {
-                this.handleAddQueryKey(String(this.$route.query.add));
-            }
-        }
-    },
-    beforeUnmount() {
-        clearTimeout(this.keywordTimer);
-    },
-    methods: {
-        login() {
-            User.toLogin();
-        },
-        bodyLabel(raw) {
-            const role = normalizeBodyType(raw);
-            return localizedExteriorLabel(this.$t, BODY_LABEL_MAP[role] || String(raw || ""));
-        },
-        roleBadgeText(role) {
-            if (!role) return "";
-            const body = this.bodyLabel(role.body_type);
-            return body ? `${role.name}·${body}` : role.name;
-        },
-        itemCover(row) {
-            const groupRole = row.group?.role ? normalizeBodyType(row.group.role.body_type) : null;
-            return pickExteriorCover(row.exterior?.images, groupRole || this.preferredRole);
-        },
-        formatMoney(val, currency = "cny", signed = false) {
-            return formatWarehouseMoney(val, currency, this.$i18n.locale, this.$t, signed);
-        },
-        formatSignedMoney(val, currency = "cny") {
-            return this.formatMoney(val, currency, true);
-        },
-        formatRate(val) {
-            return (roundMoney(val) / 100).toLocaleString(this.$i18n.locale, {
-                style: "percent", signDisplay: "exceptZero", minimumFractionDigits: 1, maximumFractionDigits: 1,
-            });
-        },
-        profitTone(val) {
-            const num = Number(val) || 0;
-            if (num > 0) return "is-profit";
-            if (num < 0) return "is-loss";
-            return "";
-        },
-        channelLabel(ch) {
-            const keys = { wbl: "exteriorHouse.wbl", private: "exteriorHouse.private", other: "exteriorHouse.other" };
-            return keys[ch] ? this.$t(keys[ch]) : ch;
-        },
-        formatDate(raw) {
-            if (!raw) return "-";
-            return new Date(String(raw).slice(0, 10) + "T00:00:00Z").toLocaleDateString(this.$i18n.locale, { timeZone: "UTC" });
-        },
-        errMsg(err, fallback = this.$t("exterior.requestError")) {
-            return err?.response?.data?.msg || err?.message || fallback;
-        },
-        async loadAll() {
-            await Promise.all([this.loadSummary(), this.loadGroups(), this.loadItems(), this.loadUserRoles()]);
-        },
-        async loadSummary() {
-            try {
-                const data = await getWarehouseSummary();
-                if (data) this.summary = data;
-            } catch (err) {
-                ElMessage.error(this.errMsg(err, this.$t("exteriorHouse.loadSummaryError")));
-            }
-        },
-        async loadGroups() {
-            try {
-                this.groups = await getWarehouseGroups();
-            } catch (err) {
-                ElMessage.error(this.errMsg(err, this.$t("exteriorHouse.loadGroupsError")));
-            }
-        },
-        async loadUserRoles() {
-            try {
-                const res = await getUserRoles();
-                this.userRoles = res?.data?.data?.list || [];
-            } catch {
-                this.userRoles = [];
-            }
-        },
-        async loadItems() {
-            this.itemsLoading = true;
-            try {
-                const params = {
-                    status: this.filterStatus,
-                    currency: this.activeCurrency,
-                };
-                if (this.filterGroup !== "all") params.group_id = Number(this.filterGroup);
-                if (this.filterPurpose) params.purpose = this.filterPurpose;
-                if (this.filterKeyword.trim()) params.keyword = this.filterKeyword.trim();
-                this.items = await getWarehouseItems(params);
-            } catch (err) {
-                ElMessage.error(this.errMsg(err, this.$t("exteriorHouse.loadStockError")));
-            } finally {
-                this.itemsLoading = false;
-            }
-        },
-        debouncedLoadItems() {
-            clearTimeout(this.keywordTimer);
-            this.keywordTimer = setTimeout(() => this.loadItems(), 260);
-        },
-        setGroupFilter(val) {
-            this.filterGroup = val;
-            this.loadItems();
-        },
-        switchTab(tab) {
-            this.activeTab = tab;
-            if (tab === "sales") this.loadSales(1);
-            else this.loadItems();
-        },
-        async loadSales(page = 1) {
-            this.salesPage = page;
-            this.salesLoading = true;
-            try {
-                const params = { page, per: this.salesPer, currency: this.activeCurrency };
-                if (this.saleChannel) params.channel = this.saleChannel;
-                const res = await getWarehouseSales(params);
-                this.sales = res?.list || [];
-                this.salesTotal = Number(res?.total) || 0;
-            } catch (err) {
-                ElMessage.error(this.errMsg(err, this.$t("exteriorHouse.loadSalesError")));
-            } finally {
-                this.salesLoading = false;
-            }
-        },
-        async handleAddQueryKey(key) {
-            try {
-                const ext = await getExteriorsDetail(key);
-                this.openAddDialog(ext);
-            } catch {
-                this.openAddDialog();
-            }
-        },
-        openAddDialog(presetExterior = null) {
-            const groupId = this.filterGroup !== "all" && this.filterGroup !== "0" ? Number(this.filterGroup) : null;
-            this.$refs.warehouseEntry?.openAddDialog(presetExterior, { groupId, currency: this.activeCurrency });
-        },
-        openEditDialog(row) {
-            this.$refs.warehouseEntry.openEditDialog(row);
-        },
-        refreshStock() {
-            return Promise.all([this.loadSummary(), this.loadItems()]);
-        },
-        async toggleItemPin(row) {
-            try {
-                await updateWarehouseItem(row.id, { pinned: !row.pinned });
-                await this.loadItems();
-            } catch (err) {
-                ElMessage.error(this.errMsg(err));
-            }
-        },
-        async removeItem(row) {
-            try {
-                await ElMessageBox.confirm(this.$t("exterior.warehouse.confirmRemove"), this.$t("exteriorHouse.confirmDelete"), {
-                    type: "warning",
-                    confirmButtonText: this.$t("exteriorHouse.delete"),
-                    cancelButtonText: this.$t("exteriorHouse.cancel"),
-                });
-                await deleteWarehouseItem(row.id);
-                ElMessage.success(this.$t("exteriorHouse.stockRemoved"));
-                await Promise.all([this.loadSummary(), this.loadItems()]);
-            } catch (err) {
-                if (err !== "cancel") ElMessage.error(this.errMsg(err));
-            }
-        },
-        openSellDialog(row) {
-            this.sellingItem = row;
-            this.sellForm = {
-                quantity: 1,
-                out_price: Number(row.in_price) || 0,
-                fee: 0,
-                autoWblFee: true,
-                channel: "wbl",
-                out_date: todayIso(),
-                remark: "",
-            };
-            this.syncAutoFee();
-            this.sellDialogVisible = true;
-        },
-        onSellChannelChange(ch) {
-            this.sellForm.autoWblFee = ch === "wbl";
-            if (this.sellForm.autoWblFee) this.syncAutoFee();
-            else this.sellForm.fee = 0;
-        },
-        syncAutoFee() {
-            const total = (Number(this.sellForm.quantity) || 1) * (Number(this.sellForm.out_price) || 0);
-            this.sellForm.fee = roundMoney(total * 0.05);
-        },
-        async submitSellForm() {
-            if (!this.sellingItem) return;
-            this.sellSaving = true;
-            try {
-                await sellWarehouseItem(this.sellingItem.id, {
-                    quantity: this.sellForm.quantity,
-                    out_price: this.sellForm.out_price,
-                    fee: this.sellForm.autoWblFee ? this.sellPreview.fee : this.sellForm.fee,
-                    channel: this.sellForm.channel,
-                    out_date: this.sellForm.out_date || todayIso(),
-                    remark: this.sellForm.remark || "",
-                });
-                ElMessage.success(this.$t("exteriorHouse.saleSaved"));
-                this.sellDialogVisible = false;
-                await Promise.all([this.loadSummary(), this.loadItems()]);
-            } catch (err) {
-                ElMessage.error(this.errMsg(err));
-            } finally {
-                this.sellSaving = false;
-            }
-        },
-        async undoSale(sale) {
-            try {
-                await ElMessageBox.confirm(this.$t("exterior.warehouse.confirmUndoSale"), this.$t("exteriorHouse.undoSale"), {
-                    type: "warning",
-                    confirmButtonText: this.$t("exteriorHouse.confirmUndo"),
-                    cancelButtonText: this.$t("exteriorHouse.cancel"),
-                });
-                await undoWarehouseSale(sale.id);
-                ElMessage.success(this.$t("exteriorHouse.saleUndone"));
-                await Promise.all([this.loadSummary(), this.loadSales(this.salesPage), this.loadItems()]);
-            } catch (err) {
-                if (err !== "cancel") ElMessage.error(this.errMsg(err));
-            }
-        },
-        tryOnItem(row) {
-            const role = row.group?.role ? normalizeBodyType(row.group.role.body_type) : this.preferredRole;
-            this.$router.push({
-                name: "exterior-studio",
-                query: { role: String(role || 2), wear: row.exterior_key },
-            });
-        },
-        openGroupDrawer() {
-            this.resetGroupForm();
-            this.groupDrawerVisible = true;
-        },
-        editGroup(grp) {
-            this.groupForm = {
-                id: grp.id,
-                name: grp.name,
-                role_id: grp.role_id ? Number(grp.role_id) : null,
-                remark: grp.remark || "",
-            };
-        },
-        resetGroupForm() {
-            this.groupForm = { id: null, name: "", role_id: null, remark: "" };
-        },
-        async saveGroupForm() {
-            const name = this.groupForm.name.trim();
-            if (!name) {
-                ElMessage.warning(this.$t("exteriorHouse.enterName"));
-                return;
-            }
-            this.groupSaving = true;
-            try {
-                const payload = {
-                    name,
-                    role_id: this.groupForm.role_id || null,
-                    remark: this.groupForm.remark || "",
-                };
-                if (this.groupForm.id) {
-                    await updateWarehouseGroup(this.groupForm.id, payload);
-                    ElMessage.success(this.$t("exteriorHouse.groupUpdated"));
-                } else {
-                    await createWarehouseGroup(payload);
-                    ElMessage.success(this.$t("exteriorHouse.groupCreated"));
-                }
-                this.resetGroupForm();
-                await Promise.all([this.loadGroups(), this.loadItems()]);
-            } catch (err) {
-                ElMessage.error(this.errMsg(err));
-            } finally {
-                this.groupSaving = false;
-            }
-        },
-        async removeGroup(grp) {
-            try {
-                await ElMessageBox.confirm(this.$t('exteriorHouse.confirmRemoveGroup', { name: grp.name }), this.$t("exteriorHouse.removeGroup"), {
-                    type: "warning",
-                    confirmButtonText: this.$t("exteriorHouse.delete"),
-                    cancelButtonText: this.$t("exteriorHouse.cancel"),
-                });
-                await deleteWarehouseGroup(grp.id);
-                if (this.filterGroup === String(grp.id)) this.filterGroup = "all";
-                await Promise.all([this.loadGroups(), this.loadItems()]);
-            } catch (err) {
-                if (err !== "cancel") ElMessage.error(this.errMsg(err));
-            }
-        },
-    },
+    components: { ExteriorBackNav, ExteriorWarehouseEntryDialog, FolderOpened, Plus, PvxEmptyState, PvxSurface, Search },
+    mixins: [pageOptions],
 };
 </script>
 
-<style lang="less" scoped>
-@import (reference) "~@/assets/css/design-system/_tokens.less";
-
-.m-ext-house-page {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: @pvx-space-5;
-
-    @media (max-width: @phone) {
-        gap: 14px;
-    }
-}
-
-.m-house-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 14px;
-}
-
-.m-house-title {
-    h1 {
-        margin: 0;
-        font-size: 32px;
-        font-weight: 750;
-        line-height: 1.3;
-
-        @media (max-width: @phone) {
-            font-size: 22px;
-        }
-        color: @pvx-text-primary;
-    }
-
-    p {
-        margin: 4px 0 0;
-        font-size: 13px;
-        color: @pvx-text-secondary;
-    }
-}
-
-.m-house-header__actions {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: @pvx-space-1;
-
-    .el-button {
-        min-height: 40px;
-        margin: 0;
-        border-radius: @pvx-radius-control;
-    }
-}
-
-.m-currency-switch {
-    display: inline-flex;
-    padding: 3px;
-    border-radius: @pvx-radius-pill;
-    background: #f1f5f9;
-}
-
-.u-curr-btn {
-    padding: 6px 14px;
-    border: none;
-    border-radius: @pvx-radius-pill;
-    background: transparent;
-    color: @pvx-text-secondary;
-    font-size: 13px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all 0.16s;
-
-    &.is-active {
-        background: @pvx-primary;
-        color: @pvx-text-inverse;
-        box-shadow: @pvx-shadow-xs;
-    }
-}
-
-.m-house-kpis {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 14px;
-
-    @media (max-width: 980px) {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    @media (max-width: @phone) {
-        grid-template-columns: minmax(0, 1fr);
-    }
-}
-
-.m-kpi-card {
-    display: grid;
-    gap: 6px;
-
-    .u-kpi-label {
-        font-size: 12px;
-        font-weight: 600;
-        color: @pvx-text-secondary;
-    }
-
-    .u-kpi-value {
-        font-size: 26px;
-        font-weight: 750;
-        line-height: 1.15;
-        color: @pvx-text-primary;
-        font-variant-numeric: tabular-nums;
-    }
-
-    .u-kpi-unit {
-        font-size: 14px;
-        font-weight: 600;
-        color: @pvx-text-secondary;
-    }
-
-    .u-kpi-sub {
-        font-size: 12px;
-        color: @pvx-text-secondary;
-    }
-}
-
-.is-profit {
-    color: #059669 !important;
-}
-
-.is-loss {
-    color: #dc2626 !important;
-}
-
-.m-house-main {
-    display: grid;
-    gap: 16px;
-}
-
-.m-house-tabs {
-    display: flex;
-    gap: 8px;
-    border-bottom: 1px solid @pvx-border;
-    padding-bottom: 12px;
-}
-
-.u-tab-btn {
-    min-height: 38px;
-    padding: 7px 16px;
-    border: none;
-    border-radius: @pvx-radius-pill;
-    background: transparent;
-    color: @pvx-text-regular;
-    font-size: 14px;
-    font-weight: 600;
-    cursor: pointer;
-
-    &.is-active {
-        background: @pvx-primary;
-        color: @pvx-text-inverse;
-    }
-}
-
-.m-group-bar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-}
-
-.u-group-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 6px 13px;
-    border: 1px solid @pvx-border;
-    border-radius: @pvx-radius-pill;
-    background: #ffffff;
-    color: @pvx-text-regular;
-    font-size: 13px;
-    font-weight: 500;
-    cursor: pointer;
-    transition: all 0.16s;
-
-    &.is-active {
-        border-color: @pvx-primary;
-        background: @pvx-primary-soft;
-        color: @pvx-primary-hover;
-        font-weight: 600;
-    }
-}
-
-.u-role-pill {
-    padding: 1px 7px;
-    border-radius: @pvx-radius-pill;
-    background: #eef2ff;
-    color: #4f46e5;
-    font-size: 11px;
-    font-weight: 600;
-}
-
-.m-filter-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 10px;
-}
-
-.u-filter-select {
-    width: 148px;
-}
-
-.u-filter-keyword {
-    width: min(320px, 100%);
-}
-
-@media (max-width: @phone) {
-    .m-filter-row {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-    .u-filter-select, .u-filter-keyword { width: 100%; }
-    .u-filter-keyword { grid-column: 1 / -1; }
-
-    .m-group-bar {
-        flex-wrap: nowrap;
-        overflow-x: auto;
-        scrollbar-width: thin;
-    }
-    .u-group-chip { flex: none; }
-}
-
-.m-holding-list {
-    display: grid;
-    gap: 10px;
-}
-
-.m-holding-card {
-    display: grid;
-    grid-template-columns: 76px minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 14px;
-    padding: 12px 14px;
-    border: 1px solid @pvx-border;
-    border-radius: 14px;
-    background: #ffffff;
-    transition: border-color 0.16s;
-
-    &:hover {
-        border-color: #cbd5e1;
-    }
-
-    &.is-pinned {
-        border-color: #f59e0b;
-        background: linear-gradient(90deg, rgba(255, 251, 235, 0.55) 0%, #ffffff 35%);
-    }
-
-    &.is-soldout {
-        opacity: 0.78;
-    }
-
-    @media (max-width: 760px) {
-        grid-template-columns: 64px minmax(0, 1fr);
-    }
-}
-
-.u-cover-link {
-    display: grid;
-    place-items: center;
-    width: 76px;
-    height: 92px;
-    border-radius: 10px;
-    overflow: hidden;
-    background: #f8fafc;
-    border: 1px solid #eef2f7;
-
-    .u-cover-img {
-        width: 100%;
-        height: 100%;
-        object-fit: cover;
-        object-position: top center;
-    }
-
-    .u-cover-fallback {
-        font-size: 11px;
-        color: #94a3b8;
-    }
-}
-
-.m-holding-info {
-    min-width: 0;
-    display: grid;
-    gap: 6px;
-}
-
-.m-holding-title-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
-
-    .u-item-name {
-        font-size: 15px;
-        font-weight: 700;
-        color: @pvx-text-primary;
-
-        &:hover {
-            color: @pvx-primary-hover;
-        }
-    }
-}
-
-.u-tag {
-    display: inline-flex;
-    align-items: center;
-    padding: 2px 8px;
-    border-radius: @pvx-radius-pill;
-    font-size: 11px;
-    font-weight: 600;
-
-    &.is-amber {
-        background: #fffbeb;
-        color: #b45309;
-    }
-
-    &.is-indigo {
-        background: #eef2ff;
-        color: #4338ca;
-    }
-
-    &.is-pin {
-        background: #fef3c7;
-        color: #92400e;
-    }
-
-    &.is-slate {
-        background: #f1f5f9;
-        color: #475569;
-    }
-}
-
-.m-holding-metrics {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 14px;
-    font-size: 13px;
-    color: @pvx-text-secondary;
-
-    strong {
-        color: @pvx-text-primary;
-        font-weight: 650;
-        font-variant-numeric: tabular-nums;
-    }
-
-    .u-date-text {
-        color: #94a3b8;
-        font-size: 12px;
-    }
-}
-
-.m-holding-remark {
-    margin: 0;
-    font-size: 12px;
-    color: @pvx-text-secondary;
-}
-
-.m-holding-actions {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 6px;
-
-    @media (max-width: 760px) {
-        grid-column: 1 / -1;
-        justify-content: flex-start;
-    }
-}
-
-.m-house-group-form {
-    --el-border-radius-base: @pvx-radius-small;
-    --el-component-size: 36px;
-}
-
-:global(.m-house-dialog) {
-    --el-dialog-border-radius: @pvx-radius-panel;
-    --el-dialog-padding-primary: clamp(16px, 4vw, 24px);
-}
-
-.m-sell-header {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 10px 12px;
-    border-radius: 12px;
-    background: #f8fafc;
-
-    img {
-        width: 52px;
-        height: 64px;
-        border-radius: 8px;
-        object-fit: cover;
-        object-position: top center;
-    }
-}
-
-.m-profit-preview {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: 8px;
-    padding: 12px 14px;
-    border-radius: 12px;
-    background: #f8fafc;
-    font-size: 13px;
-    color: @pvx-text-secondary;
-}
-</style>
+<style scoped lang="less" src="./shared/house.less"></style>

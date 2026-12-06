@@ -1,6 +1,7 @@
 export default {
     appSearchPlaceholder: "Search outfits or aliases",
     more: "More",
+    detailTitle: "Appearance details",
     pullRefresh: "Pull to refresh",
     releaseRefresh: "Release to refresh",
     refreshing: "Refreshing…",
@@ -71,6 +72,7 @@ export default {
     emptyShowcase: "No player screenshots yet. Be the first to share!",
     publishShowcase: "Share My Look",
     comments: "Discussion",
+    commentPlaceholder: "Say something",
     commentsDesc: "Share styling tips and impressions",
     relatedTitle: "Related",
     relatedDesc: "Same series and related appearances",
@@ -149,6 +151,7 @@ export default {
     originalName: "In-game name: {name}",
     galleryHelp: "Click to enlarge",
     cameraHelp: "Left-drag to rotate and tilt · Right-drag to pan · Scroll to zoom · Double-click to reset",
+    cameraTouchHelp: "Drag with one finger to rotate · Pinch to zoom",
     seriesBundles: "Series and bundles",
     description: "Appearance description",
     weaponOverview: "Weapon overview",

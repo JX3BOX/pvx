@@ -1,6 +1,6 @@
 <!-- 3D 实时试穿容器：独立 OffscreenCanvas 渲染 Worker、透明画布叠加可切换古风实景背景、前端并发请求原子主模型与配套/狐金发型，并持久化体型/画质/背景偏好。 -->
 <template>
-    <div ref="stageRef" class="m-ext-3d" :class="{ 'is-fullscreen': isFullscreen }">
+    <div ref="stageRef" class="m-ext-3d" :class="{ 'is-fullscreen': isFullscreen, 'has-overlay-controls': appEmbedded }">
         <div v-if="!loggedIn" class="m-ext-3d__gate">
             <div class="m-ext-3d__gate-card">
                 <span class="u-gate-badge">{{ $t('exteriorPreview.modelBadge') }}</span>
@@ -254,7 +254,9 @@
                         </template>
                     </ExteriorViewerAsync>
                 </template>
-                <ExteriorStageHint overlay>{{ $t("exterior.cameraHelp") }}</ExteriorStageHint>
+                <ExteriorStageHint overlay>
+                    {{ $t(appEmbedded ? "exterior.cameraTouchHelp" : "exterior.cameraHelp") }}
+                </ExteriorStageHint>
             </div>
         </template>
     </div>
@@ -335,6 +337,7 @@ export default {
     props: {
         item: { type: Object, required: true },
         initialRole: { type: Number, default: null },
+        appEmbedded: Boolean,
         graphNodes: { type: Array, default: () => [] },
         graphEdges: { type: Array, default: () => [] },
     },
@@ -893,7 +896,7 @@ export default {
     }
 
     @media (max-width: @phone) {
-        &:not(.is-fullscreen) {
+        &:not(.is-fullscreen):not(.has-overlay-controls) {
             height: auto;
             gap: @pvx-space-1;
             overflow: visible;

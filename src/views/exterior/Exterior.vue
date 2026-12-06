@@ -11,14 +11,14 @@
         <div class="m-main p-exterior" :class="{ 'is-studio': isStudio }">
             <PvxPageShell class="m-exterior-shell" :class="shellModifierClass" :full-height="!isStudio">
                 <router-view v-slot="{ Component }">
-                    <keep-alive include="ExteriorList">
-                        <ExteriorSingle v-if="detailId" :detail-id="detailId" />
-                        <component :is="Component" v-else />
+                    <keep-alive include="ExteriorList,ExteriorAppList">
+                        <component v-if="detailId" :is="detailView" :detail-id="detailId" />
+                        <component v-else :is="appView || Component" :key="routeViewKey" />
                     </keep-alive>
                 </router-view>
             </PvxPageShell>
         </div>
-        <PvxBacktop color="#fff" bgColor="#5b5cf5" />
+        <PvxBacktop class="u-exterior-backtop" color="#fff" bgColor="#5b5cf5" />
     </Main>
     <CommonFooter v-if="!isAppEmbedded" />
 </template>
@@ -29,13 +29,20 @@ import Nav from "@/components/Nav_v5.vue";
 import PvxBacktop from "@/components/PvxBacktop.vue";
 import PvxPageShell from "@/components/design/PvxPageShell.vue";
 
+const ExteriorSingle = defineAsyncComponent(() => import("./Single.vue"));
+const ExteriorAppSingle = defineAsyncComponent(() => import("./AppSingle.vue"));
+const appViews = {
+    "exterior-list": defineAsyncComponent(() => import("./AppList.vue")),
+    "exterior-studio": defineAsyncComponent(() => import("./AppStudio.vue")),
+    "exterior-house": defineAsyncComponent(() => import("./AppHouse.vue")),
+};
+
 export default {
     name: "Exterior",
     components: {
         Nav,
         PvxBacktop,
         PvxPageShell,
-        ExteriorSingle: defineAsyncComponent(() => import("./Single.vue")),
     },
     data() {
         return { navStatusClass: "is-regular" };
@@ -51,6 +58,15 @@ export default {
             const { name, query } = this.$route;
             return name === "exterior-list" && typeof query.id === "string" ? query.id : "";
         },
+        detailView() {
+            return this.isAppEmbedded ? ExteriorAppSingle : ExteriorSingle;
+        },
+        appView() {
+            return this.isAppEmbedded ? appViews[this.$route.name] : null;
+        },
+        routeViewKey() {
+            return `${this.$route.name}:${this.isAppEmbedded ? "app" : "web"}`;
+        },
         shellModifierClass() {
             if (this.isStudio) return "m-exterior-shell--studio";
             if (this.$route.name === "exterior-house") return "m-exterior-shell--house";
@@ -62,6 +78,7 @@ export default {
 
 <style lang="less">
 @import "~@/assets/css/app.less";
+@import "~@/assets/css/modules/exterior-app-theme.less";
 @import (reference) "~@/assets/css/design-system/_tokens.less";
 
 // 下拉选项挂载在 body 上，需要与页面内控件使用同一套主题色。
@@ -99,7 +116,10 @@ export default {
     }
 }
 
-.is-app-embedded .p-exterior .m-exterior-shell--list > div {
+.is-app-embedded .p-exterior .m-exterior-shell--list > div,
+.is-app-embedded .p-exterior .m-exterior-shell--detail > div,
+.is-app-embedded .p-exterior .m-exterior-shell--studio > div,
+.is-app-embedded .p-exterior .m-exterior-shell--house > div {
     padding: 0;
 }
 

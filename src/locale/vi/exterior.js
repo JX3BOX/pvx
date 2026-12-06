@@ -1,6 +1,7 @@
 export default {
     appSearchPlaceholder: "Tìm tên hoặc biệt danh ngoại trang",
     more: "Thêm",
+    detailTitle: "Chi tiết ngoại trang",
     pullRefresh: "Kéo xuống để làm mới",
     releaseRefresh: "Thả để làm mới",
     refreshing: "Đang làm mới…",
@@ -71,6 +72,7 @@ export default {
     emptyShowcase: "Chưa có ảnh người chơi nào",
     publishShowcase: "Chia sẻ ảnh của tôi",
     comments: "Thảo luận",
+    commentPlaceholder: "Nói gì đó",
     commentsDesc: "Chia sẻ cảm nhận và cách phối đồ",
     relatedTitle: "Liên quan",
     relatedDesc: "Ngoại trang cùng bộ và liên quan",
@@ -149,6 +151,7 @@ export default {
     originalName: "Tên trong game: {name}",
     galleryHelp: "Nhấn để xem ảnh lớn",
     cameraHelp: "Kéo chuột trái để xoay và nghiêng · Kéo chuột phải để di chuyển · Cuộn để thu phóng · Nhấp đúp để đặt lại",
+    cameraTouchHelp: "Kéo một ngón để xoay · Chụm hoặc tách hai ngón để thu phóng",
     seriesBundles: "Bộ sưu tập và hộp quà",
     description: "Giới thiệu ngoại trang",
     weaponOverview: "Tổng quan vũ khí",

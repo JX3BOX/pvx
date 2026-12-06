@@ -1,6 +1,7 @@
 export default {
     appSearchPlaceholder: "搜索外观名称或俗称",
     more: "更多",
+    detailTitle: "外观详情",
     pullRefresh: "下拉刷新",
     releaseRefresh: "松开刷新",
     refreshing: "正在刷新…",
@@ -79,6 +80,7 @@ export default {
     emptyShowcase: "还没有玩家晒过这件外观，快来分享你的美图吧",
     publishShowcase: "去晒我的外观",
     comments: "讨论",
+    commentPlaceholder: "说点什么",
     commentsDesc: "交流染色方案、搭配建议或入手心得",
     relatedTitle: "关联",
     relatedDesc: "同系列与关联外观",
@@ -149,6 +151,7 @@ export default {
     originalName: "游戏原名：{name}",
     galleryHelp: "点击查看大图",
     cameraHelp: "左键旋转（支持俯仰）· 右键平移 · 滚轮缩放 · 双击复位",
+    cameraTouchHelp: "单指拖动旋转 · 双指捏合缩放",
     seriesBundles: "所属系列与礼盒",
     description: "外观介绍",
     weaponOverview: "武器总览",

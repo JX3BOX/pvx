@@ -30,7 +30,8 @@ const router = createRouter({
             path: "/studio",
             async beforeEnter(to, from) {
                 try {
-                    if (User.isLogin() && await User.isPRO()) return true;
+                    const localStudioDebug = process.env.NODE_ENV === "development" && process.env.VUE_APP_EXTERIOR_STUDIO_DEBUG === "1";
+                    if (User.isLogin() && (localStudioDebug || await User.isPRO())) return true;
                     ElMessage.warning(t("exteriorStudio.proRequired"));
                 } catch {
                     ElMessage.error(t("exteriorStudio.proCheckFailed"));

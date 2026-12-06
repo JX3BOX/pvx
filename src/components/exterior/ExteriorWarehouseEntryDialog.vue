@@ -1,11 +1,11 @@
 <template>
-    <el-dialog
+    <component
+        :is="appThemeClass ? 'ExteriorAppBottomSheet' : 'el-dialog'"
         v-model="itemDialogVisible"
         class="m-house-dialog m-house-entry-dialog"
-        :title="editingItemId ? $t('exteriorHouse.editStock') : $t('exteriorHouse.newStock')"
-        width="min(600px, 94vw)"
-        top="5vh"
-        append-to-body
+        :class="[appThemeClass, { 'm-house-app-sheet': appThemeClass }]"
+        :title="dialogTitle"
+        v-bind="appThemeClass ? {} : { width: 'min(600px, 94vw)', top: '5vh', appendToBody: true }"
     >
         <PvxEmptyState v-if="!loggedIn" :title="$t('exterior.warehouse.loginRequired')" illustrated>
             <template #action>
@@ -91,7 +91,13 @@
             </div>
 
             <el-form-item :label="$t('exterior.warehouse.group')">
-                <el-select v-model="itemForm.group_id" clearable :placeholder="$t('exterior.warehouse.ungrouped')" class="w-full">
+                <el-select
+                    v-model="itemForm.group_id"
+                    clearable
+                    :placeholder="$t('exterior.warehouse.ungrouped')"
+                    :popper-class="appThemeClass"
+                    class="w-full"
+                >
                     <el-option v-for="grp in availableGroups" :key="grp.id" :label="grp.name" :value="grp.id" />
                 </el-select>
             </el-form-item>
@@ -118,6 +124,7 @@
                         v-model="itemForm.in_date"
                         type="date"
                         :format="$t('exteriorHouse.dateFormat')"
+                        :popper-class="appThemeClass"
                         value-format="YYYY-MM-DD"
                         class="!w-full"
                     />
@@ -145,7 +152,7 @@
                 </el-button>
             </div>
         </template>
-    </el-dialog>
+    </component>
 </template>
 
 <script>
@@ -154,14 +161,16 @@ import { ElMessage } from "element-plus";
 import User from "@jx3box/jx3box-common/js/user";
 import PvxEmptyState from "@/components/design/PvxEmptyState.vue";
 import { createWarehouseItem, getExteriorsList, getWarehouseGroups, updateWarehouseItem } from "@/service/exterior";
+import ExteriorAppBottomSheet from "./ExteriorAppBottomSheet.vue";
 import { DOMAIN_META, formatWarehouseMoney, localizedExteriorLabel, pickExteriorCover } from "./meta";
 
 const todayIso = () => new Date().toISOString().slice(0, 10);
 
 export default {
     name: "ExteriorWarehouseEntryDialog",
-    components: { PvxEmptyState, Search },
+    components: { ExteriorAppBottomSheet, PvxEmptyState, Search },
     props: {
+        appThemeClass: { type: String, default: "" },
         groups: { type: Array, default: null },
         preferredRole: { type: Number, default: 2 },
         fixedExterior: Boolean,
@@ -195,6 +204,10 @@ export default {
         };
     },
     computed: {
+        dialogTitle() {
+            if (this.editingItemId) return this.$t("exteriorHouse.editStock");
+            return this.$t(this.appThemeClass && this.fixedExterior ? "exterior.warehouse.add" : "exteriorHouse.newStock");
+        },
         availableGroups() {
             return this.groups || this.loadedGroups;
         },
@@ -540,4 +553,61 @@ export default {
     }
 }
 
+</style>
+
+<style lang="less">
+.m-house-entry-dialog.m-house-app-sheet {
+    @unit: var(--ext-unit);
+
+    .m-entry-form {
+        --el-border-radius-base: 10px;
+        gap: calc(@unit * .6);
+    }
+    .m-entry-fields { gap: 8px; }
+    @media (min-width: 375px) {
+        .m-entry-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    .el-form-item__label, .m-cost-preview {
+        font-size: var(--house-body-size);
+        color: var(--ext-ink);
+    }
+    .el-radio-group {
+        max-width: 100%;
+        background: var(--ext-muted);
+    }
+    .el-radio-button .el-radio-button__inner {
+        padding: 7px 9px;
+        color: var(--ext-secondary);
+        font-size: var(--house-body-size);
+        line-height: 1.3;
+        white-space: normal;
+    }
+    .el-radio-button.is-active .el-radio-button__inner {
+        background: var(--ext-selected);
+        color: var(--ext-selected-ink);
+    }
+    .m-picked-chip, .m-pick-results, .m-cost-preview {
+        border-color: var(--ext-line);
+        border-radius: 14px;
+        background: var(--ext-surface);
+    }
+    .m-picked-chip .u-preview-name, .u-pick-row .text-slate-800 {
+        color: var(--ext-ink);
+        font-size: calc(@unit * .94);
+    }
+    .m-picked-chip .u-preview-meta, .u-pick-row .text-slate-400, .m-pick-results > .text-slate-400 {
+        color: var(--ext-secondary);
+        font-size: var(--house-caption-size);
+    }
+    .m-picked-chip .u-preview-domain { color: var(--ext-accent); background: var(--ext-tint); }
+    .m-cost-preview strong { color: var(--ext-accent); font-size: clamp(14px, calc(@unit * .94), 17px); }
+    .u-pick-row { border-color: var(--ext-line); }
+    .u-pick-row:hover, .u-pick-row:focus-visible { background: var(--ext-muted); }
+    .m-entry-actions {
+        width: 100%;
+        padding: 0;
+        border: 0;
+    }
+    .m-entry-actions .el-button { min-width: 0; }
+}
 </style>

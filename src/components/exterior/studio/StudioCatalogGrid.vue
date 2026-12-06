@@ -81,8 +81,8 @@
                         'is-busy': busyKey === item.key,
                     }"
                     @click="$emit('select', item)"
-                    @mouseenter="onCardEnter(item, $event)"
-                    @mouseleave="onCardLeave"
+                    @pointerenter="onCardEnter(item, $event)"
+                    @pointerleave="onCardLeave"
                 >
                     <div class="u-card-media">
                         <img
@@ -265,7 +265,7 @@ export default {
         onCardEnter(item, event) {
             clearTimeout(this._hoverOpenTimer);
             clearTimeout(this._hoverCloseTimer);
-            if (!item || item.domain === "expression") return;
+            if (event.pointerType === "touch" || !item || item.domain === "expression") return;
             const target = event?.currentTarget;
             if (!target) return;
             this._hoverOpenTimer = setTimeout(() => {

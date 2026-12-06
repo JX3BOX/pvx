@@ -45,15 +45,17 @@
 
         <div class="m-ext-card__body">
             <div class="m-ext-card__title-row">
-                <img v-if="itemIconUrl && !isAppList" :src="itemIconUrl" alt="" loading="lazy" class="m-ext-card__icon" />
+                <img v-if="!isAppList && itemIconUrl" :src="itemIconUrl" alt="" loading="lazy" class="m-ext-card__icon" />
                 <h3 class="m-ext-card__name">{{ item.name || item.game_name || item.key }}</h3>
             </div>
             <p v-if="primaryAlias" class="m-ext-card__alias" :title="allAliasesText">
-                <img v-if="isAppList && itemIconUrl" :src="itemIconUrl" alt="" loading="lazy" class="m-ext-card__icon" />
                 {{ primaryAlias }}
             </p>
-            <div v-if="showDomainBadge || statusBadge" class="m-ext-card__tags">
-                <ExteriorDomainBadge v-if="showDomainBadge" :item="item" />
+            <div v-if="isAppList || showDomainBadge || statusBadge" class="m-ext-card__tags">
+                <ExteriorDomainBadge v-if="isAppList || showDomainBadge" :item="item" />
+                <span v-for="tag in appTags" :key="tag.key" class="m-ext-card__status" :class="`is-${tag.tone}`">
+                    {{ tag.label }}
+                </span>
                 <span v-if="statusBadge" class="m-ext-card__status" :class="`is-${statusBadge.tone}`">
                     {{ statusBadge.label }}
                 </span>
@@ -65,7 +67,7 @@
 <script>
 import { iconLink } from "@jx3box/jx3box-common/js/utils";
 import ExteriorDomainBadge from "./ExteriorDomainBadge.vue";
-import { pickExteriorCover } from "./meta";
+import { getPlayerTags, localizedExteriorLabel, pickExteriorCover } from "./meta";
 
 export default {
     name: "ExteriorCard",
@@ -89,11 +91,22 @@ export default {
             return pickExteriorCover(this.item.images, this.role);
         },
         statusBadge() {
+            if (this.isAppList) return null;
             const tags = this.item.game_tags || this.item.tags || [];
             if (tags.includes("out_of_print")) return { label: this.$t("exterior.labels.discontinued"), tone: "rose" };
             if (tags.includes("limited")) return { label: this.$t("exterior.labels.limited"), tone: "amber" };
             if (this.item.tradable_item) return { label: this.$t("exterior.tradableYes"), tone: "emerald" };
             return null;
+        },
+        appTags() {
+            if (!this.isAppList) return [];
+            const tags = getPlayerTags(this.item).map((tag) =>
+                tag.key.startsWith("game:") ? { ...tag, label: localizedExteriorLabel(this.$t, tag.label) } : tag
+            );
+            if (this.item.tradable_item && !tags.some(({ key }) => key === "game:tradable_item")) {
+                tags.push({ key: "game:tradable_item", label: this.$t("exterior.tradableYes"), tone: "emerald" });
+            }
+            return tags;
         },
         primaryAlias() {
             const aliases = this.item.aliases || [];

@@ -1,6 +1,7 @@
 export default {
     appSearchPlaceholder: "搜尋外觀名稱或俗稱",
     more: "更多",
+    detailTitle: "外觀詳情",
     pullRefresh: "下拉重新整理",
     releaseRefresh: "放開以重新整理",
     refreshing: "正在重新整理…",
@@ -71,6 +72,7 @@ export default {
     emptyShowcase: "還沒有玩家曬過這件外觀，快來分享你的美圖吧",
     publishShowcase: "去曬我的外觀",
     comments: "討論",
+    commentPlaceholder: "說點什麼",
     commentsDesc: "交流染色方案、搭配建議或入手心得",
     relatedTitle: "關聯",
     relatedDesc: "同系列與關聯外觀",
@@ -149,6 +151,7 @@ export default {
     originalName: "遊戲原名：{name}",
     galleryHelp: "點擊查看大圖",
     cameraHelp: "左鍵旋轉（支援俯仰）· 右鍵平移 · 滾輪縮放 · 按兩下重設",
+    cameraTouchHelp: "單指拖曳旋轉 · 雙指捏合縮放",
     seriesBundles: "所屬系列與禮盒",
     description: "外觀介紹",
     weaponOverview: "武器總覽",

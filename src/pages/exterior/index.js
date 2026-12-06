@@ -91,6 +91,22 @@ app.use(ElementPlus, {
         return __elementLocaleMap[__i18n.global.locale.value] || zhCn;
     },
 });
+
+// 评论组件默认把通知放在右下角。App 详情使用顶部提示。
+const notify = app.config.globalProperties.$notify;
+app.config.globalProperties.$notify = Object.assign((options, context) => {
+    const { name, query } = router.currentRoute.value;
+    const isAppDetail = name === "exterior-list" && query.id && query.__env === "app";
+    if (isAppDetail && options?.position === "bottom-right") {
+        return notify({
+            ...options,
+            position: "top-right",
+            customClass: ["m-ext-app-top-notification", options.customClass].filter(Boolean).join(" "),
+        }, context);
+    }
+    return notify(options, context);
+}, notify);
+
 import * as ElementPlusIconsVue from "@element-plus/icons-vue";
 for (const [key, component] of Object.entries(ElementPlusIconsVue)) {
     if (key === "Comment") continue;

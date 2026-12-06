@@ -1,0 +1,253 @@
+@unit: var(--ext-unit);
+
+.m-ext-house-page.m-ext-app-light,
+.m-ext-house-page.m-ext-app-dark {
+    --house-card-padding: max(10px, calc(@unit * .68));
+    --el-bg-color: var(--ext-surface);
+    --el-fill-color-blank: var(--ext-surface);
+    --el-border-color: var(--ext-line);
+
+    min-height: 100vh;
+    min-height: 100dvh;
+    align-content: start;
+    gap: calc(@unit * .55);
+    padding: 0 calc(@unit * 1.2) calc(@unit * 2 + env(safe-area-inset-bottom, 0px));
+    color: var(--ext-ink);
+    background: var(--ext-page);
+    font-size: var(--house-body-size);
+
+    .m-house-header, .m-house-login-gate, .m-house-kpis, .m-house-main {
+        width: 100%;
+        max-width: 760px;
+        justify-self: center;
+    }
+    .m-house-header, .m-house-login-gate, .m-kpi-card, .m-house-main {
+        min-width: 0;
+        padding: var(--house-card-padding);
+        border: 1px solid var(--ext-line);
+        border-radius: @unit;
+        background: var(--ext-surface);
+        box-shadow: 0 1px 3px rgba(15, 23, 42, .04);
+    }
+
+    .m-house-header { display: block; }
+    .m-house-header__actions {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px;
+    }
+    .m-house-header__actions .el-button, .m-house-login-gate .el-button {
+        min-width: 0;
+        min-height: var(--house-action-height);
+        border-radius: 10px;
+        font-size: var(--house-body-size);
+        height: auto;
+        padding-inline: 8px;
+        white-space: normal;
+        line-height: 1.35;
+    }
+    .m-currency-switch, .m-house-tabs {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 3px;
+        padding: 2px;
+        border: 0;
+        border-radius: 12px;
+        background: var(--ext-muted);
+    }
+    .m-currency-switch { grid-column: 1 / -1; }
+    .u-curr-btn, .u-tab-btn, .u-group-chip {
+        min-height: var(--house-field-height);
+        padding: 4px 8px;
+        border-radius: 10px;
+        color: var(--ext-secondary);
+        font-size: var(--house-body-size);
+        font-weight: 650;
+        line-height: 1.3;
+        overflow-wrap: anywhere;
+
+        &.is-active {
+            border-color: var(--ext-selected-border);
+            color: var(--ext-selected-ink);
+            background: var(--ext-selected);
+            box-shadow: none;
+        }
+        &:focus-visible { outline: 2px solid var(--ext-accent); outline-offset: -2px; }
+    }
+    .m-house-kpis {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px;
+
+        @media (min-width: 680px) {
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+        }
+    }
+    .m-kpi-card {
+        align-content: start;
+        gap: 3px;
+        overflow-wrap: anywhere;
+
+        .u-kpi-label, .u-kpi-sub, .u-kpi-unit {
+            font-size: var(--house-caption-size);
+            line-height: 1.4;
+            color: var(--ext-secondary);
+        }
+        .u-kpi-value {
+            font-size: clamp(15px, calc(@unit * 1.08), 19px);
+            color: var(--ext-ink);
+            line-height: 1.25;
+        }
+    }
+
+    .m-house-main { gap: calc(@unit * .56); }
+    .m-group-bar { gap: 6px; padding-block: 1px; }
+    .u-group-chip {
+        max-width: 100%;
+        border-color: var(--ext-line);
+        border-radius: 999px;
+        background: var(--ext-surface);
+        font-size: var(--house-caption-size);
+    }
+    .m-filter-row { gap: 6px; }
+    .u-filter-keyword, .u-filter-select { min-width: 0; }
+    .u-filter-keyword .el-input__wrapper, .u-filter-select .el-select__wrapper {
+        min-height: var(--house-field-height);
+        border-radius: 9px;
+    }
+
+    .m-holding-card {
+        grid-template-columns: calc(@unit * 4) minmax(0, 1fr);
+        align-items: start;
+        gap: calc(@unit * .55);
+        padding: calc(@unit * .65);
+        border-color: var(--ext-line);
+        border-radius: calc(@unit * .94);
+        background: var(--ext-surface);
+
+        &.is-pinned { border-color: var(--ext-selected-border); background: var(--ext-tint); }
+    }
+    .u-cover-link {
+        width: 100%;
+        height: auto;
+        aspect-ratio: 4 / 5;
+        color: var(--ext-secondary);
+        border-color: var(--ext-line);
+        background: var(--ext-muted);
+        text-align: center;
+    }
+    .u-cover-link .u-cover-fallback { color: inherit; font-size: calc(@unit * .62); }
+    .m-holding-title-row .u-item-name {
+        color: var(--ext-ink);
+        font-size: calc(@unit * .9);
+        overflow-wrap: anywhere;
+    }
+    .m-holding-title-row a.u-item-name:hover { color: var(--ext-accent); }
+    .m-holding-metrics {
+        gap: 4px 8px;
+        line-height: 1.45;
+        overflow-wrap: anywhere;
+
+        strong { color: var(--ext-ink); }
+    }
+    .m-holding-metrics, .m-holding-metrics .u-date-text, .m-holding-remark, .u-tag, .u-role-pill {
+        font-size: var(--house-caption-size);
+    }
+    .m-holding-metrics, .m-holding-metrics .u-date-text, .m-holding-remark {
+        color: var(--ext-secondary);
+    }
+    .m-holding-remark { overflow-wrap: anywhere; }
+    .u-tag.is-indigo, .u-role-pill { color: var(--ext-accent); background: var(--ext-tint); }
+    .u-tag.is-slate { color: var(--ext-secondary); background: var(--ext-muted); }
+    .m-holding-actions {
+        grid-column: 1 / -1;
+        justify-content: flex-start;
+        gap: 6px;
+        padding-top: 6px;
+        border-top: 1px solid var(--ext-line);
+
+        .el-button {
+            height: auto;
+            min-height: var(--house-field-height);
+            margin: 0;
+            font-size: var(--house-caption-size);
+            white-space: normal;
+        }
+        .el-button:not(.el-button--primary, .el-button--warning, .el-button--danger) {
+            --el-button-bg-color: var(--ext-muted);
+            --el-button-border-color: var(--ext-line);
+            --el-button-text-color: var(--ext-ink);
+        }
+    }
+}
+
+.m-house-confirm-sheet.m-house-app-sheet {
+    .u-house-confirm-message {
+        margin: 0;
+        padding: 2px 0 4px;
+        color: var(--ext-secondary);
+        font-size: var(--house-body-size);
+        line-height: 1.6;
+        white-space: pre-line;
+        overflow-wrap: anywhere;
+    }
+    .u-house-confirm-action { flex: 1; }
+}
+
+.m-ext-house-page.m-ext-app-dark, .m-house-sell-dialog.m-ext-app-dark {
+    .is-profit { color: #6ee7b7 !important; }
+    .is-loss { color: #fca5a5 !important; }
+}
+
+.m-house-sell-dialog.m-house-app-sheet, .m-house-group-drawer.m-house-app-sheet {
+    .m-sell-header, .m-profit-preview, .m-house-group-form, .m-house-group-list {
+        color: var(--ext-secondary);
+        border-color: var(--ext-line);
+        background: var(--ext-surface);
+    }
+    .m-house-group-list > * { border-color: var(--ext-line); }
+    .u-sell-name, .m-profit-preview strong, .m-house-group-form .text-slate-800, .m-house-group-list .text-slate-800 {
+        color: var(--ext-ink);
+    }
+    .u-sell-meta, .m-house-group-list .text-slate-500 { color: var(--ext-secondary); }
+    .el-form-item__label {
+        color: var(--ext-ink);
+        font-size: var(--house-body-size);
+    }
+    .m-profit-preview > div { min-width: 0; overflow-wrap: anywhere; }
+}
+
+.m-house-sell-dialog.m-house-app-sheet {
+    .el-form-item { margin-bottom: 10px; }
+    .u-sell-name { font-size: var(--house-body-size); }
+    .u-sell-meta, .m-profit-preview { font-size: var(--house-caption-size); }
+    .el-radio-button__inner {
+        padding: 7px 9px;
+        font-size: var(--house-body-size);
+    }
+}
+
+.m-house-group-drawer.m-house-app-sheet {
+    .m-house-group-content, .m-house-group-form { gap: 8px; }
+    .m-house-group-form {
+        padding: 10px;
+        border-radius: 12px;
+    }
+    .u-house-group-title {
+        color: var(--ext-ink);
+        font-size: var(--house-body-size);
+        font-weight: 800;
+        line-height: 1.4;
+    }
+    .m-house-group-actions .el-button, .m-house-group-list .el-button {
+        height: auto;
+        min-height: var(--house-field-height);
+        margin: 0;
+        padding: 5px 9px;
+        font-size: var(--house-caption-size);
+        line-height: 1.35;
+        white-space: normal;
+    }
+    .m-house-group-actions .el-button { font-size: var(--house-body-size); }
+    .m-house-group-list { font-size: var(--house-body-size); }
+    .m-house-group-list p { font-size: var(--house-caption-size); }
+}

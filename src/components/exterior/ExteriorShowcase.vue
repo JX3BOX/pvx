@@ -2,8 +2,8 @@
 <template>
     <PvxSurface v-loading="loading" tag="section" padding="medium" class="m-ext-showcase">
         <PvxSectionHeader
-            :title="$t('exterior.showcase')"
-            :description="$t('exterior.showcaseDesc') + (total ? $t('exteriorPreview.postCount', { count: total }) : '')"
+            :title="$t('exterior.showcase') + (appThemeClass ? postCountLabel : '')"
+            :description="appThemeClass ? '' : $t('exterior.showcaseDesc') + postCountLabel"
         >
             <template #icon><Camera /></template>
             <template #action>
@@ -109,7 +109,7 @@
 
         <div v-else-if="!loading" class="m-ext-showcase__empty">
             <p>{{ $t("exterior.emptyShowcase") }}</p>
-            <el-button type="primary" round size="small" @click="openPublishDrawer">
+            <el-button v-if="!appThemeClass" type="primary" round size="small" @click="openPublishDrawer">
                 <el-icon class="el-icon--left"><Camera /></el-icon>
                 {{ $t("exterior.publishShowcase") }}
             </el-button>
@@ -124,6 +124,7 @@
             append-to-body
             destroy-on-close
             class="m-ext-show-drawer"
+            :class="appThemeClass"
         >
             <template #header>
                 <div class="m-drawer-head">
@@ -269,6 +270,7 @@
             append-to-body
             destroy-on-close
             class="m-ext-show-drawer"
+            :class="appThemeClass"
         >
             <template #header>
                 <div class="m-drawer-head">
@@ -445,6 +447,7 @@ export default {
     name: "ExteriorShowcase",
     components: { PvxSectionHeader, Camera, Comment, Delete, Edit, Picture, Plus, Star, PvxSurface, PvxEmptyState },
     props: {
+        appThemeClass: { type: String, default: "" },
         exteriorId: { type: String, required: true },
         item: { type: Object, default: null },
         queryKeys: { type: Array, default: () => [] },
@@ -484,6 +487,9 @@ export default {
         };
     },
     computed: {
+        postCountLabel() {
+            return this.total ? this.$t("exteriorPreview.postCount", { count: this.total }) : "";
+        },
         canFeatureActivePost() {
             return (
                 User.isLogin() &&
