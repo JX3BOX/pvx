@@ -60,7 +60,7 @@
         gap: var(--ext-detail-gap);
     }
 
-    .m-ext-preview-panel, .m-ext-info-col, .m-ext-section, .m-ext-detail-state {
+    .m-ext-info-col, .m-ext-section, .m-ext-detail-state {
         min-width: 0;
         padding: var(--ext-detail-card-padding);
         border: 1px solid var(--ext-line);
@@ -119,6 +119,7 @@
     .m-ext-hero { display: contents; }
     .m-ext-preview-panel {
         display: grid;
+        min-width: 0;
         grid-template-columns: minmax(0, 1fr);
         grid-template-areas: "preview" "toolbar";
         gap: calc(@unit * .62);
