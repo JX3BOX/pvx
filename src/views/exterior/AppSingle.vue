@@ -2,7 +2,16 @@
     <div class="m-ext-single-page" :class="appThemeClass">
         <nav class="m-ext-app-page-nav">
             <router-link class="u-ext-app-page-nav-button" :to="listRoute" :aria-label="$t('exterior.backToList')">
-                <ArrowLeft aria-hidden="true" />
+                <svg viewBox="0 0 512 512" aria-hidden="true">
+                    <path
+                        d="M328 112 184 256l144 144"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="48"
+                    />
+                </svg>
             </router-link>
             <component :is="showModelTitle ? 'h1' : 'span'" class="u-ext-app-page-nav-title">{{ navTitle }}</component>
             <button
@@ -15,7 +24,11 @@
                 aria-haspopup="dialog"
                 @click="moreVisible = true"
             >
-                <MoreFilled aria-hidden="true" />
+                <svg viewBox="0 0 426.667 426.667" fill="currentColor" aria-hidden="true">
+                    <circle cx="42.667" cy="213.333" r="42.667" />
+                    <circle cx="213.333" cy="213.333" r="42.667" />
+                    <circle cx="384" cy="213.333" r="42.667" />
+                </svg>
             </button>
         </nav>
         <ExteriorStarDrawer v-model="favoritesVisible" :class="appThemeClass" view="favorites" @select="favoritesVisible = false" />
@@ -47,7 +60,6 @@
 
 <script>
 import appThemeOptions from "./shared/app-theme-options";
-import { ArrowLeft, MoreFilled } from "@element-plus/icons-vue";
 import ExteriorAppDetail from "@/components/exterior/ExteriorAppDetail.vue";
 import ExteriorStarDrawer from "@/components/exterior/ExteriorStarDrawer.vue";
 import PvxEmptyState from "@/components/design/PvxEmptyState.vue";
@@ -56,7 +68,7 @@ import pageOptions from "./shared/single-options";
 
 export default {
     name: "ExteriorAppSingle",
-    components: { ArrowLeft, ExteriorAppDetail, ExteriorStarDrawer, MoreFilled, PvxEmptyState, PvxSurface },
+    components: { ExteriorAppDetail, ExteriorStarDrawer, PvxEmptyState, PvxSurface },
     mixins: [pageOptions, appThemeOptions],
     computed: {
         showModelTitle() {

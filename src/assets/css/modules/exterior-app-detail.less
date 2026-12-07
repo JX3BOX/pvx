@@ -576,12 +576,10 @@
 .m-ext-app-filter-sheet.m-ext-detail-actions-sheet .m-ext-app-filter-sheet__links {
     button {
         min-height: calc(@unit * 3.11);
-        font-size: @detail-caption;
+        font-size: clamp(12px, @detail-text, 14px);
         line-height: 1.2;
         overflow-wrap: anywhere;
     }
-
-    svg { width: calc(@unit * 1.56); height: calc(@unit * 1.56); }
 }
 
 .m-ext-app-image-viewer.viewer-transition {
