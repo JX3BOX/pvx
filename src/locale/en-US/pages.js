@@ -690,6 +690,7 @@ export default {
                     tier: "Achievement Tier",
                     allStatuses: "All Statuses",
                     allMaps: "All Maps",
+                    schoolOnly: "My school can complete",
                     completableHiddenOnly: "Completable only",
                     map: "Map",
                     sort: "Sort",

@@ -45,6 +45,8 @@ export default {
             type: Boolean,
             default: true,
         },
+        showSchoolOnly: { type: Boolean, default: false },
+        schoolOnly: { type: Boolean, default: true },
         showCompletableOnly: {
             type: Boolean,
             default: false,
@@ -96,6 +98,7 @@ export default {
         "update:tier",
         "update:completion",
         "update:completable-only",
+        "update:school-only",
         "update:map-id",
         "update:sort",
         "update:keyword",
@@ -180,6 +183,15 @@ export default {
                 <el-option value="all" :label="$t('pages.wiki.overview.ui.workbench.allMaps')" />
                 <el-option v-for="map in mapOptions" :key="map.id" :value="map.id" :label="map.label" />
             </el-select>
+
+            <el-checkbox
+                v-if="showSchoolOnly"
+                class="u-progress-completable"
+                border
+                size="large"
+                :model-value="schoolOnly"
+                @change="$emit('update:school-only', $event)"
+            >{{ $t("pages.wiki.overview.ui.workbench.schoolOnly") }}</el-checkbox>
 
             <el-checkbox
                 v-if="showCompletableOnly"

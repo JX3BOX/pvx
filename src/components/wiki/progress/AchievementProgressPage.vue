@@ -43,7 +43,7 @@ import {
     paginateAchievementItems,
 } from "@/utils/achievementProgress";
 import { __Links } from "@/utils/config";
-import { buildAchievementSchoolEligibilityContext } from "@/utils/achievementSchoolEligibility";
+import { buildAchievementSchoolEligibilityContext, isAchievementEligibleForSchool } from "@/utils/achievementSchoolEligibility";
 
 // Public totals remain available without presenting unknown role progress as zero.
 const withoutRoleProgress = (item) => ({
@@ -62,6 +62,7 @@ const createDefaultFilters = (hidden = false) => ({
     tier: "normal",
     completion: "all",
     completableOnly: hidden,
+    schoolOnly: true,
     mapId: "",
     sort: "default",
     keyword: "",
@@ -173,6 +174,7 @@ export default {
             ));
         },
         schoolEligibilityAchievementIds() {
+            if (this.hidden) return Object.keys(this.listMetadata);
             return Object.entries(this.metadata)
                 .filter(([, item]) => [1, 2].includes(Number(item.general)) && item.visible === true)
                 .map(([id]) => id);
@@ -254,9 +256,18 @@ export default {
                 includedAchievementIds: this.includedAchievementIds,
             });
         },
+        showSchoolOnly() {
+            return Boolean(this.schoolEligibility.school);
+        },
         includedAchievementIds() {
-            if (!this.hidden || (this.isVip && !this.filters.completableOnly)) return null;
-            return this.completableHiddenIds;
+            const requireCompletable = this.hidden && (!this.isVip || this.filters.completableOnly);
+            const includedIds = requireCompletable ? this.completableHiddenIds : null;
+            if (!this.showSchoolOnly || !this.filters.schoolOnly) return includedIds;
+            const context = this.schoolEligibility;
+            const ids = includedIds ?? Object.keys(this.categoryMetadata);
+            return ids.filter((id) =>
+                isAchievementEligibleForSchool({ id, metadataItem: this.categoryMetadata[id], context })
+            );
         },
         filteredAchievementIds() {
             return filterAchievementIds({
@@ -408,7 +419,7 @@ export default {
                 this.syncedAt = this.snapshot.syncedAt;
                 const requestId = this.pageRequestId;
                 const client = this.currentClient;
-                if (!this.hidden) {
+                if (!this.hidden || this.snapshot.role?.school != null) {
                     await this.loadTags(this.schoolEligibilityAchievementIds, {
                         client,
                         epoch: this.enrichmentEpoch,
@@ -447,7 +458,7 @@ export default {
                 this.maps = maps;
                 this.dimensions = resolveAchievementWorkbenchDimensions(rawDimensions);
 
-                if (!this.hidden) {
+                if (!this.hidden || roles.some((role) => role.school != null)) {
                     await this.loadTags(this.schoolEligibilityAchievementIds, {
                         client,
                         epoch: this.enrichmentEpoch,
@@ -1042,6 +1053,8 @@ export default {
                             :tier="filters.tier"
                             :completion="filters.completion"
                             :show-completion="true"
+                            :show-school-only="showSchoolOnly"
+                            :school-only="filters.schoolOnly"
                             :show-completable-only="hidden && isVip"
                             :completable-only="filters.completableOnly"
                             :completable-disabled="completableFilterLoading || !completableFilterAvailable"
@@ -1055,6 +1068,7 @@ export default {
                             :show-category="false"
                             @update:tier="setListFilter('tier', $event)"
                             @update:completion="setListFilter('completion', $event)"
+                            @update:school-only="setListFilter('schoolOnly', $event)"
                             @update:completable-only="setListFilter('completableOnly', $event)"
                             @update:map-id="updateSearchField('mapId', $event)"
                             @update:sort="setListSort"

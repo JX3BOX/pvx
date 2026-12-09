@@ -226,7 +226,9 @@ export function isAchievementEligibleForSchool({ id, record = null, metadataItem
     const roleSchool = context?.school || null;
     if (!roleSchool) return true;
     const restriction = resolveAchievementSchoolRestriction({ id, record, metadataItem, context });
-    if (!restriction?.schools?.length || restriction.schools.includes(SHARED_SCHOOL)) return true;
+    if (!restriction) return true;
+    if (!restriction.schools.length) return restriction.source !== "tag-rule";
+    if (restriction.schools.includes(SHARED_SCHOOL)) return true;
     return restriction.schools.includes(roleSchool);
 }
 

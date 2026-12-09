@@ -540,6 +540,54 @@ const schoolPage = { ...progressPage.data(), snapshot: null, metadata: schoolMet
 for (const key of ["listMetadata", "currentRole", "schoolEligibility", "overallProgress", "categoryMetadata", "categoryProgress", "sortedCategoryProgress", "categories"]) {
     Object.defineProperty(schoolPage, key, { get: progressPage.computed[key].bind(schoolPage) });
 }
+const schoolList = {
+    ...progressPage.data(), menus: schoolMenus, metadata: schoolMetadata,
+    roles: schoolPage.roles, currentRoleId: "tc", completedIds: schoolCompletedIds,
+    searchRecords: Object.keys(schoolMetadata).map((id) => ({ id, completed: id === "1" })),
+    enrichRecords: (records) => records,
+    tagsById: { 1: {}, 2: {}, 3: {}, 4: { tags: [
+        { ruleType: "mount", ruleValue: { operator: "include", values: [1] } },
+        { ruleType: "mount", ruleValue: { operator: "exclude", values: [1] } },
+    ] }, 5: {} },
+};
+for (const key of ["currentRole", "schoolEligibility", "schoolEligibilityAchievementIds", "listMetadata", "categoryMetadata",
+    "categoryProgress", "selectedCategory", "showSchoolOnly", "includedAchievementIds", "filteredAchievementIds", "searchMode", "filteredSearchRecords", "resultTotal"]) {
+    Object.defineProperty(schoolList, key, { get: progressPage.computed[key].bind(schoolList) });
+}
+schoolList.filters.completion = "incomplete";
+assert.strictEqual(schoolList.showSchoolOnly, true);
+assert.deepStrictEqual(schoolList.filteredAchievementIds, ["3"], "默认保留通用项，排除外派和没有门派满足的组合规则");
+schoolList.currentRoleId = "wh";
+assert.deepStrictEqual(schoolList.filteredAchievementIds, ["2", "3", "5"]);
+assert.deepStrictEqual(schoolList.filteredSearchRecords.map(({ id }) => id), schoolList.filteredAchievementIds);
+assert.strictEqual(schoolList.resultTotal, 3);
+schoolList.filters.schoolOnly = false;
+assert.deepStrictEqual(schoolList.filteredAchievementIds, ["2", "3", "4", "5"]);
+schoolList.filters.schoolOnly = true;
+schoolList.currentRoleId = "tc";
+schoolList.filters.categoryId = "martial";
+for (const [completion, expected] of [
+    ["all", ["1", "3"]], ["completed", ["1"]], ["incomplete", ["3"]],
+]) {
+    schoolList.filters.completion = completion;
+    assert.strictEqual(schoolList.showSchoolOnly, true);
+    assert.deepStrictEqual(schoolList.filteredAchievementIds, expected);
+    assert.deepStrictEqual(schoolList.filteredSearchRecords.map(({ id }) => id), expected);
+}
+schoolList.filters.categoryId = "all";
+schoolList.currentRoleId = "";
+assert.strictEqual(schoolList.showSchoolOnly, false);
+assert.strictEqual(schoolList.includedAchievementIds, null);
+schoolList.currentRoleId = "wh";
+delete schoolList.tagsById[4];
+assert.strictEqual(schoolList.showSchoolOnly, true, "选项只取决于角色门派");
+schoolList.hidden = true;
+schoolList.metadata = Object.fromEntries(Object.entries(schoolMetadata).map(([id, item]) => [id, { ...item, visible: false }]));
+schoolList.completableHiddenIds = ["1", "2", "3"];
+assert.deepStrictEqual(schoolList.schoolEligibilityAchievementIds, ["1", "2", "3", "4", "5"]);
+assert.deepStrictEqual(schoolList.includedAchievementIds, ["2", "3"], "隐藏页门派筛选与可完成范围取交集");
+schoolList.filters.schoolOnly = false;
+assert.deepStrictEqual(schoolList.includedAchievementIds, schoolList.completableHiddenIds);
 // 分类统计随档位切换，排除隐藏、绝版、特殊项，五甲专属分类也应出现。
 const tierPage = { ...progressPage.data(), metadata, menus, completedIds: [1, 3, 4, 5],
     hidden: false, isGuest: false, schoolEligibility: null, $t: (key) => key };
@@ -991,7 +1039,7 @@ async function runPageBehaviorTests() {
     };
     await progressPage.methods.resetListFilters.call(normalResetContext);
     assert.deepStrictEqual(normalResetContext.filters, {
-        categoryId: "all", tier: "normal", completion: "all", completableOnly: false,
+        categoryId: "all", tier: "normal", completion: "all", completableOnly: false, schoolOnly: true,
         mapId: "", sort: "default", keyword: "",
     }, "普通页重置恢复常规档位及全部默认筛选");
     assert.strictEqual(normalResetContext.page, 1);
