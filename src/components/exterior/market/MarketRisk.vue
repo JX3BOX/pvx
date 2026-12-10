@@ -1,0 +1,192 @@
+<template>
+    <el-dialog
+        :model-value="true"
+        title="交易避雷"
+        class="m-market-risk-dialog"
+        width="min(480px, calc(100vw - 32px))"
+        append-to-body
+        @close="$emit('close')"
+    >
+        <template #header="{ titleId, titleClass }">
+            <h2 :id="titleId" :class="[titleClass, 'risk-title']">
+                <span class="risk-title-icon"><el-icon aria-hidden="true"><Lock /></el-icon></span>
+                交易避雷
+            </h2>
+        </template>
+
+        <form class="risk-form" @submit.prevent="search">
+            <el-radio-group v-model="type" class="risk-types" aria-label="账号类型" @change="reset">
+                <el-radio-button value="qq">QQ</el-radio-button>
+                <el-radio-button value="wechat">微信</el-radio-button>
+            </el-radio-group>
+            <div class="risk-fields">
+                <el-input
+                    v-model.trim="account"
+                    :placeholder="'请输入' + accountLabel + '号'"
+                    :aria-label="accountLabel + '号'"
+                    maxlength="80"
+                    clearable
+                    @input="reset"
+                >
+                    <template #prefix><el-icon aria-hidden="true"><User /></el-icon></template>
+                </el-input>
+                <el-button native-type="submit" type="primary" :disabled="!account" :loading="busy">
+                    查询
+                </el-button>
+            </div>
+        </form>
+
+        <div class="risk-result" role="status">
+            <el-alert v-if="message" :title="message" :type="tone" :closable="false" show-icon>
+                <p v-if="record?.summary" class="risk-summary">{{ record.summary }}</p>
+            </el-alert>
+        </div>
+
+        <p class="risk-hint">
+            <el-icon aria-hidden="true"><InfoFilled /></el-icon>
+            <span>记录可能存在遗漏。交易前请核对对方身份、联系方式与物品信息。</span>
+        </p>
+    </el-dialog>
+</template>
+
+<script>
+import { InfoFilled, Lock, User } from "@element-plus/icons-vue";
+import { lookupRisk } from "@/service/exterior-market";
+
+export default {
+    name: "MarketRisk",
+    components: { InfoFilled, Lock, User },
+    props: { initialType: { type: String, default: "qq" }, initialAccount: { type: String, default: "" } },
+    emits: ["close"],
+    data() {
+        return {
+            type: this.initialType,
+            account: this.initialAccount,
+            busy: false,
+            version: 0,
+            message: "",
+            tone: "info",
+            record: null,
+        };
+    },
+    computed: {
+        accountLabel() {
+            return this.type === "qq" ? "QQ" : "微信";
+        },
+    },
+    mounted() {
+        if (this.account) this.search();
+    },
+    methods: {
+        reset() {
+            this.version++;
+            this.message = "";
+            this.record = null;
+            this.busy = false;
+        },
+        async search() {
+            if (!this.account || this.busy) return;
+            const version = ++this.version;
+            this.busy = true;
+            this.message = "";
+            try {
+                const record = await lookupRisk(this.type, this.account);
+                if (version !== this.version) return;
+                this.record = record;
+                this.tone = record ? "warning" : "info";
+                this.message = record ? "该账号有公开风险记录" : "暂未查到该账号的公开风险记录";
+            } catch (error) {
+                if (version !== this.version) return;
+                this.record = null;
+                this.tone = "error";
+                this.message = error.response?.data?.msg || error.message || "查询失败，请稍后重试";
+            } finally {
+                if (version === this.version) this.busy = false;
+            }
+        },
+    },
+};
+</script>
+
+<style scoped lang="less">
+@import (reference) "~@/assets/css/design-system/_tokens.less";
+
+:global(.m-market-risk-dialog.el-dialog) {
+    --el-dialog-border-radius: @pvx-radius-card;
+    --el-dialog-padding-primary: 22px;
+    --el-color-primary: @pvx-primary;
+}
+
+.risk-title {
+    display: flex;
+    align-items: center;
+    gap: @pvx-space-2;
+    margin: 0;
+    padding-right: 28px;
+    color: @pvx-text-primary;
+    font-weight: 650;
+}
+.risk-title-icon {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    border-radius: @pvx-radius-small;
+    background: @pvx-primary-soft;
+    color: @pvx-primary;
+}
+.risk-form {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: @pvx-space-1;
+    padding: @pvx-space-2;
+    border: 1px solid @pvx-border;
+    border-radius: @pvx-radius-control;
+    background: @pvx-surface-muted;
+}
+.risk-types {
+    justify-self: start;
+}
+.risk-fields {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: @pvx-space-1;
+    .el-button {
+        min-width: 72px;
+        padding-inline: @pvx-space-2;
+    }
+}
+@media (max-width: 440px) {
+    .risk-form {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+.risk-result {
+    overflow-wrap: anywhere;
+    .el-alert {
+        margin-top: @pvx-space-3;
+        border-radius: @pvx-radius-small;
+    }
+}
+.risk-summary {
+    margin: 6px 0 0;
+    color: @pvx-text-regular;
+    line-height: 1.6;
+    white-space: pre-wrap;
+}
+.risk-hint {
+    display: flex;
+    align-items: flex-start;
+    gap: @pvx-space-1;
+    margin: @pvx-space-3 0 0;
+    color: @pvx-text-secondary;
+    line-height: 1.6;
+    font-size: 13px;
+    .el-icon {
+        flex: none;
+        margin-top: 3px;
+    }
+}
+</style>

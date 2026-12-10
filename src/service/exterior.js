@@ -419,7 +419,7 @@ function removeStorageKey(key) {
     }
 }
 
-function getCurrentAuthSessionKey() {
+export function getCurrentAuthSessionKey() {
     if (!User.isLogin()) return null;
     const info = User.getInfo() || {};
     const uid = String(info.uid || "").trim();

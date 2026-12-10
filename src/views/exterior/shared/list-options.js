@@ -19,12 +19,14 @@ export default {
             isPro: false,
             pageSize: PAGE_SIZE,
             rankingPreviewVisible: true,
+            tradableOnly: false,
             filterOpen: false,
             refreshing: false,
             refreshError: "",
             appendError: "",
             draftRole: null,
             draftCategory: "",
+            draftTradableOnly: false,
             bodyTypes: BODY_TYPES,
             starDrawers: ["favorites", "ranking"],
             categories: [],
@@ -115,7 +117,8 @@ export default {
                     ? undefined
                     : this.category || (this.subcategories.length === 1 ? this.subcategories[0].key : undefined);
             return {
-                limit: this.pageSize,
+                limit: this.tradableOnly ? 100 : this.pageSize,
+                tradable: this.tradableOnly ? 1 : undefined,
                 domain: category ? undefined : this.domain || undefined,
                 category,
                 school: this.selectedSubcategory?.school,
@@ -170,16 +173,19 @@ export default {
         beginFilterEdit() {
             this.draftRole = this.selectedRole;
             this.draftCategory = this.category;
+            this.draftTradableOnly = this.tradableOnly;
         },
         resetFilterEdit() {
             this.draftRole = this.defaultRole;
             this.draftCategory = "";
+            this.draftTradableOnly = false;
         },
         applyFilterEdit(category = this.category) {
             if (this.draftRole !== this.selectedRole) {
                 this.$store.commit("setPreferredRole", { role: this.draftRole, persist: true });
             }
             this.category = category;
+            this.tradableOnly = this.draftTradableOnly;
             this.filterOpen = false;
         },
         selectDomain(domain) {
@@ -199,6 +205,7 @@ export default {
             if (clean !== this.keyword) this.keyword = clean;
         },
         resetFilters() {
+            this.tradableOnly = false;
             this.searchInput = "";
             this.keyword = "";
             this.domain = "";
@@ -224,6 +231,8 @@ export default {
             }
         },
         async loadTotal() {
+            // 当前目录服务尚未按交易标记计数。
+            if (this.tradableOnly) return;
             this.countRequest?.abort();
             const request = (this.countRequest = new AbortController());
             const { domain, category, school, keyword } = this.filters;
@@ -273,7 +282,9 @@ export default {
                     ...this.filters,
                     cursor: cursor > 0 ? cursor : undefined,
                 };
-                const { list, nextCursor } = await getExteriorsList(params, controller.signal);
+                const result = await getExteriorsList(params, controller.signal);
+                const { nextCursor } = result;
+                const list = this.tradableOnly ? result.list.filter(item => item.tradable_item) : result.list;
                 if (request !== this.listRequest || controller.signal.aborted) return;
                 if (targetPage === 1 && nextCursor === null) {
                     this.total = list.length;

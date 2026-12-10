@@ -29,7 +29,7 @@
                         <button
                             type="button"
                             class="u-ext-filter"
-                            :class="{ 'is-open': filterOpen, 'has-filter': selectedRole !== defaultRole }"
+                            :class="{ 'is-open': filterOpen, 'has-filter': selectedRole !== defaultRole || tradableOnly }"
                             :aria-label="$t('exterior.filter')"
                             :title="$t('exterior.filter')"
                             :aria-expanded="filterOpen"
@@ -60,6 +60,17 @@
                                 {{ $t(`exterior.bodyTypes.${body.key}`) }}
                             </el-radio-button>
                         </el-radio-group>
+                    </fieldset>
+                    <fieldset class="m-ext-filter-group">
+                        <legend>{{ $t("exterior.tradeStatus") }}</legend>
+                        <button
+                            type="button"
+                            class="u-ext-filter-toggle"
+                            :aria-pressed="draftTradableOnly"
+                            @click="draftTradableOnly = !draftTradableOnly"
+                        >
+                            {{ $t("exterior.tradableYes") }}
+                        </button>
                     </fieldset>
                     <div class="m-ext-filter-actions">
                         <el-button type="primary" @click="applyFilterEdit()">{{ $t("pages.pet.ui.search.close") }}</el-button>
@@ -215,13 +226,13 @@
                     />
                 </div>
 
-                <PvxEmptyState v-else-if="!loading" :title="$t('exterior.empty')" illustrated>
-                    <template v-if="keyword || domain" #action>
+                <PvxEmptyState v-else-if="!loading" :title="tradableOnly && nextCursor ? '本页暂无可交易外观，可继续翻页' : $t('exterior.empty')" illustrated>
+                    <template v-if="keyword || domain || tradableOnly" #action>
                         <el-button @click="resetFilters">{{ $t("exterior.viewAll") }}</el-button>
                     </template>
                 </PvxEmptyState>
 
-                <div v-if="items.length && (page > 1 || nextCursor !== null)" class="m-ext-footer">
+                <div v-if="!listError && (items.length || tradableOnly) && (page > 1 || nextCursor !== null)" class="m-ext-footer">
                     <nav class="m-ext-cursor-pager" :aria-label="$t('exterior.pagination')">
                         <el-button v-if="page > 2" round :disabled="loading" @click="goFirstPage">{{ $t("exterior.firstPage") }}</el-button>
                         <el-button round :disabled="page <= 1 || loading" @click="goPrevPage">{{ $t("exterior.previousPage") }}</el-button>

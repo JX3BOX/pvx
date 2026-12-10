@@ -1,0 +1,133 @@
+import User from "@jx3box/jx3box-common/js/user";
+import { $cms } from "@jx3box/jx3box-common/js/api";
+import { iconLink } from "@jx3box/jx3box-common/js/utils";
+import { DOMAIN_META, pickExteriorCover } from "@/components/exterior/meta";
+import { getCurrentAuthSessionKey, getExteriorsDetail, getExteriorsList, getExteriorStarRanking } from "./exterior";
+
+const type = "exterior_sale";
+const publishLevelStorageKey = "jx3box_exterior_market_publish_level";
+const publishLevelTtl = 5 * 60 * 1000;
+
+function unpack(body) {
+    if (body.code !== 0) throw new Error(body.msg || "请求失败，请重试");
+    return body.data;
+}
+
+function saleRow(post) {
+    const meta = post.post_meta || {};
+    return {
+        id: post.ID, exteriorKey: post.meta_1, name: post.post_title,
+        image: post.post_banner, updated: post.post_modified, author: post.author_info?.display_name || post.author,
+        category: meta.category, server: meta.server, quantity: meta.quantity, price: meta.price,
+        qq: meta.qq, wechat: meta.wechat, note: meta.note, verified: false,
+        status: String(post.visible) === "1" || post.post_status !== "publish" ? "hidden" : post.post_subtype,
+    };
+}
+
+export async function searchMarket(params) {
+    if (params.mine && !User.isLogin()) throw new Error("请先登录");
+    const { data } = await $cms({ interceptor: false }).get(params.mine ? "/api/cms/posts/my" : "/api/cms/posts", {
+        params: { type, subtype: params.mine ? undefined : "active", meta_1: params.exteriorKey || undefined,
+            list: params.sale || undefined, search: params.keyword || undefined,
+            server: params.server || undefined, page: params.page, per: params.limit },
+    });
+    const page = unpack(data);
+    return { list: page.list.map(saleRow), total: page.total };
+}
+
+export async function getPublishLevel() {
+    const sessionKey = getCurrentAuthSessionKey();
+    if (sessionKey === null) return 0;
+    if (sessionKey) {
+        try {
+            const cached = JSON.parse(localStorage.getItem(publishLevelStorageKey));
+            if (cached?.sessionKey === sessionKey && cached.expiresAt > Date.now() && Number.isInteger(cached.level)) {
+                return cached.level;
+            }
+        } catch {
+            // 缓存损坏或无法读取时，照常查询账号等级。
+        }
+    }
+    const asset = await User.getAsset();
+    const level = User.getLevel(asset?.experience);
+    if (!Number.isInteger(level)) throw new Error("未能读取账号等级，请重试");
+    if (sessionKey && getCurrentAuthSessionKey() === sessionKey) {
+        try {
+            localStorage.setItem(publishLevelStorageKey, JSON.stringify({
+                sessionKey,
+                level,
+                expiresAt: Date.now() + publishLevelTtl,
+            }));
+        } catch {
+            // 本地存储不可写时，当前页面仍可使用本次查询结果。
+        }
+    }
+    return level;
+}
+
+export async function saveSale(form, id) {
+    const { exteriorKey, name, price, qq, wechat, note, server, category, quantity, image } = form;
+    const fields = { price, qq, wechat, note, server, category, quantity };
+    const payload = {
+        post_type: type, meta_1: exteriorKey, post_title: name, post_excerpt: note || "",
+        post_meta: { ...fields, exterior_name: name }, post_banner: image || "",
+    };
+    // 编辑只修改表单字段。状态和公开范围由对应动作维护。
+    const response = id ? await $cms().put("/api/cms/post/" + id, payload)
+        : await $cms().post("/api/cms/post", { ...payload, post_status: "publish", visible: "0", post_subtype: "active", post_mode: "tinymce", post_content: "", client: "std", lang: "cn", comment: 0 });
+    return unpack(response.data);
+}
+
+export async function changeSaleStatus(row, status) {
+    const { data } = await $cms().put("/api/cms/post/" + row.id, { post_subtype: status });
+    return unpack(data);
+}
+
+export function exteriorOption(item) {
+    return {
+        exteriorKey: item.key,
+        name: item.name,
+        aliases: item.aliases || [],
+        tradable: item.tradable_item === undefined ? undefined : Boolean(item.tradable_item),
+        category: item.slot === "BackCloak" ? "披风" : DOMAIN_META[item.domain]?.label,
+        image: pickExteriorCover(item.images) || (item.icon_id ? iconLink(item.icon_id, "std") : ""),
+    };
+}
+
+export async function getTradableItem(key, signal) {
+    const item = await getExteriorsDetail(key, signal);
+    return item?.tradable_item ? exteriorOption(item) : null;
+}
+
+export async function searchSaleExteriors(keyword) {
+    const { list } = await getExteriorsList({ keyword, limit: 30 });
+    return list.map(exteriorOption);
+}
+
+export async function getMarketExteriorRanking() {
+    const entries = await getExteriorStarRanking({ limit: 30 });
+    return entries.filter(({ exterior }) => exterior?.name).map(({ exterior }) => exteriorOption(exterior));
+}
+
+export async function lookupRisk(type, account) {
+    const key = account.trim();
+    const { data } = await $cms().get("/api/cms/menu-group/anti-fraud");
+    const group = unpack(data);
+    if (!Array.isArray(group?.menus)) throw new Error("防骗名单尚未配置，请稍后再查");
+    const menuType = type === "wechat" ? "wx" : type;
+    const entry = group.menus.find(entry => entry.type === menuType && entry.val?.trim() === key);
+    return entry ? { summary: entry.remark } : null;
+}
+
+export async function getMarketDisclaimer() {
+    const { data } = await $cms({ mute: true }).get("/api/cms/breadcrumb/exterior_market_tip");
+    return unpack(data)?.html?.trim() || "";
+}
+
+export function reportUrl(row) {
+    const refer = new URL("/exterior/market", window.location.origin);
+    refer.searchParams.set("item", row.exteriorKey);
+    refer.searchParams.set("sale", row.id);
+    const params = new URLSearchParams({ tab: "submit", type: "1", subtype: "3", refer: refer.href });
+    return "https://www.jx3box.com/dashboard/feedback?" + params;
+}

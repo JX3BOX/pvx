@@ -79,6 +79,7 @@ export default {
             return text;
         },
         active: function () {
+            if (this.$route?.name === "exterior-market") return "market";
             let arr = compact(location.pathname?.split("/"));
             let str = arr[0];
             if (str === "pvg") str = arr[1];
