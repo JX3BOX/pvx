@@ -1,3 +1,39 @@
+export const TRADABLE_ITEM_TAB_TYPES = [
+    { value: null, label: "全部", prefix: "" },
+    { value: 5, label: "道具杂物", prefix: "5_" },
+    { value: 6, label: "武器", prefix: "6_" },
+    { value: 7, label: "防具", prefix: "7_" },
+    { value: 8, label: "首饰坐骑", prefix: "8_" },
+    { value: 10, label: "家具", prefix: "10_" },
+];
+
+export const FLUCTUATION_TYPES = [
+    { value: "rise", label: "涨幅榜" },
+    { value: "fall", label: "跌幅榜" },
+    { value: "volatile", label: "振幅榜" },
+];
+
+export const FLUCTUATION_WINDOWS = [
+    { value: "24h", label: "24小时" },
+    { value: "7d", label: "近7日" },
+    { value: "30d", label: "近30日" },
+];
+
+export function matchesTradableTabType(itemId, dwTabType) {
+    if (dwTabType === null || dwTabType === undefined || dwTabType === "") return true;
+    return String(itemId ?? "").startsWith(`${dwTabType}_`);
+}
+
+export function formatFluctuationRate(rate, { signed = true } = {}) {
+    const numeric = Number(rate);
+    if (!Number.isFinite(numeric)) return "--";
+    const pct = numeric * 100;
+    const absPct = Math.abs(pct);
+    const digits = absPct >= 1000 ? 0 : 1;
+    const sign = signed ? (pct > 0 ? "+" : pct < 0 ? "-" : "") : "";
+    return `${sign}${absPct.toFixed(digits)}%`;
+}
+
 // 每次日线请求覆盖所有服务器；多个图表复用同一物品的请求与结果。
 export function createPriceTrendLoader(fetchDaily) {
     const cache = new Map();

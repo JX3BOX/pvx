@@ -18,40 +18,58 @@ function getSystemGoodsData(params) {
     });
 }
 
-// 可交易目录没有名称、图标，按当前页 ID 补齐；详情缺失时保留目录记录。
-async function getTradableGoodsPage({ index = 1, pageSize = 20, client = "std", signal } = {}) {
-    const response = await $next({ mute: true }).get("/api/next2/tradable-item/list", {
-        params: { index, pageSize },
-        signal,
-    });
-    const payload = response.data;
-    if (
-        payload?.code !== 0 ||
-        !payload.data?.page ||
-        (payload.data.list != null && !Array.isArray(payload.data.list))
-    ) {
-        throw new Error(payload?.msg || "可交易物品列表返回异常");
-    }
-    const records = payload.data.list || [];
-    const ids = [...new Set(records.map((item) => item.item_id))];
+// 批量补齐物品名称与图标，每批最多 20 件避免详情接口分页截断。
+async function hydrateItemDetails(ids, { client = "std", signal } = {}) {
+    const uniqueIds = [...new Set((ids ?? []).filter(Boolean))];
     const details = new Map();
-    // 每批最多 20 件，避免详情接口分页截断。
-    for (let offset = 0; offset < ids.length; offset += 20) {
-        const batch = ids.slice(offset, offset + 20);
+    for (let offset = 0; offset < uniqueIds.length; offset += 20) {
+        const batch = uniqueIds.slice(offset, offset + 20);
         try {
             const result = await $node({ mute: true }).get(`/item_merged/id/${batch.join(",")}`, {
                 params: { client, per: batch.length },
                 signal,
             });
-            (result.data.list || []).forEach((item) => details.set(item.id, item));
+            (result?.data?.list ?? []).forEach((item) => {
+                if (item?.id) details.set(item.id, item);
+            });
         } catch (error) {
             if (signal?.aborted) throw error;
-            // 报价仍可按原始 item_id 查询。
+            console.warn("[price] failed to hydrate item details", batch, error);
         }
     }
+    return details;
+}
+
+// 可交易目录没有名称、图标，按当前页 ID 补齐；详情缺失时保留目录记录。
+async function getTradableGoodsPage({ index = 1, pageSize = 20, dwTabType = null, client = "std", signal } = {}) {
+    const params = { index, pageSize };
+    if (dwTabType !== null && dwTabType !== undefined && dwTabType !== "") {
+        params.dw_tab_type = dwTabType;
+    }
+    const response = await $next({ mute: true }).get("/api/next2/tradable-item/list", {
+        params,
+        signal,
+    });
+    const payload = response?.data;
+    if (
+        payload?.code !== 0 ||
+        !payload?.data?.page ||
+        (payload.data.list !== null && payload.data.list !== undefined && !Array.isArray(payload.data.list))
+    ) {
+        throw new Error(payload?.msg ?? "可交易物品列表返回异常");
+    }
+    const records = payload.data.list ?? [];
+    const details = await hydrateItemDetails(
+        records.map((item) => item?.item_id),
+        { client, signal }
+    );
     const items = records.map((record) => {
         const detail = details.get(record.item_id);
-        return { ...record, label: detail?.Name || record.item_id, icon: detail?.IconID || null };
+        return {
+            ...record,
+            label: detail?.Name ?? record.item_id,
+            icon: detail?.IconID ?? null,
+        };
     });
     return {
         items,
@@ -60,8 +78,56 @@ async function getTradableGoodsPage({ index = 1, pageSize = 20, client = "std", 
     };
 }
 
+// 物价波动榜单：涨幅榜 rise、跌幅榜 fall、振幅榜 volatile；server 留空表示全服汇总。
+async function getFluctuationLeaderboard({
+    window = "7d",
+    type = "rise",
+    server = "",
+    client = "std",
+    signal,
+} = {}) {
+    const params = { window, type };
+    if (server) params.server = server;
+    const response = await $next({ mute: true }).get("/api/next2/item-price/fluctuation/list", {
+        params,
+        signal,
+        timeout: 15000,
+    });
+    const payload = response?.data;
+    if (payload?.code !== 0 || (payload?.data !== null && payload?.data !== undefined && !Array.isArray(payload.data))) {
+        throw new Error(payload?.msg ?? "物价波动榜单返回异常");
+    }
+    const records = payload.data ?? [];
+    const details = await hydrateItemDetails(
+        records.map((item) => item?.item_id),
+        { client, signal }
+    );
+    const items = records.map((record, index) => {
+        const detail = details.get(record.item_id);
+        return {
+            rank: index + 1,
+            item_id: record.item_id,
+            server: record.server ?? "",
+            window: record.window ?? window,
+            calc_date: record.calc_date ?? "",
+            change_rate: Number(record.change_rate ?? 0),
+            amplitude: Number(record.amplitude ?? 0),
+            prev_avg_price: Number(record.prev_avg_price ?? 0),
+            cur_avg_price: Number(record.cur_avg_price ?? 0),
+            prev_sample_size: Number(record.prev_sample_size ?? 0),
+            cur_sample_size: Number(record.cur_sample_size ?? 0),
+            label: detail?.Name ?? record.item_id,
+            icon: detail?.IconID ?? null,
+        };
+    });
+    return {
+        items,
+        calcDate: items[0]?.calc_date ?? "",
+    };
+}
+
 // 名称在 Node 服务端匹配；只校验当前候选批次，不扫描全部物品。
-async function searchTradableGoodsBatch({ keyword, client, index = 1, signal, membershipCache }) {
+async function searchTradableGoodsBatch({ keyword, dwTabType = null, client, index = 1, signal, membershipCache }) {
     const isId = /^\d+_\d+(?:_\d+)?$/.test(keyword);
     const path = isId
         ? `/item_merged/id/${encodeURIComponent(keyword)}`
@@ -71,9 +137,13 @@ async function searchTradableGoodsBatch({ keyword, client, index = 1, signal, me
         signal,
         timeout: 15000,
     });
-    const payload = response.data;
-    if (!Array.isArray(payload.list) || !Number.isFinite(Number(payload.total))) throw new Error("名称搜索返回异常");
-    const candidates = payload.list;
+    const payload = response?.data;
+    if (!Array.isArray(payload?.list) || !Number.isFinite(Number(payload?.total))) throw new Error("名称搜索返回异常");
+    const hasTabFilter = dwTabType !== null && dwTabType !== undefined && dwTabType !== "";
+    const prefix = hasTabFilter ? `${dwTabType}_` : "";
+    const candidates = hasTabFilter
+        ? payload.list.filter((item) => String(item?.id ?? "").startsWith(prefix))
+        : payload.list;
     const accepted = new Set();
     let cursor = 0;
     let failure = null;
@@ -91,11 +161,13 @@ async function searchTradableGoodsBatch({ keyword, client, index = 1, signal, me
                         signal,
                         timeout: 15000,
                     });
-                    if (check.data?.code !== 0 || !check.data.data?.page) throw new Error("可交易状态校验失败");
-                    tradable = (check.data.data.list || []).some((record) => record.item_id === item.id);
+                    if (check?.data?.code !== 0 || !check?.data?.data?.page) throw new Error("可交易状态校验失败");
+                    tradable = (check.data.data.list ?? []).some((record) => record.item_id === item.id);
                     membershipCache?.delete(item.id);
                     membershipCache?.set(item.id, { tradable, time: Date.now() });
-                    if (membershipCache?.size > 1000) membershipCache.delete(membershipCache.keys().next().value);
+                    if ((membershipCache?.size ?? 0) > 1000) {
+                        membershipCache.delete(membershipCache.keys().next().value);
+                    }
                 }
                 if (tradable) accepted.add(item.id);
             } catch (error) {
@@ -109,7 +181,7 @@ async function searchTradableGoodsBatch({ keyword, client, index = 1, signal, me
     return {
         items: candidates
             .filter((item) => accepted.has(item.id))
-            .map((item) => ({ item_id: item.id, label: item.Name || item.id, icon: item.IconID || null })),
+            .map((item) => ({ item_id: item.id, label: item.Name ?? item.id, icon: item.IconID ?? null })),
         total: Number(payload.total),
     };
 }
@@ -190,6 +262,7 @@ async function getMyGoodsDetail(id, client = "std") {
 export {
     searchTradableGoodsBatch,
     getDailyPriceTrend,
+    getFluctuationLeaderboard,
     getGoldPriceData,
     getSystemGoodsData,
     getTradableGoodsPage,
