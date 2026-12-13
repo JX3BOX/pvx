@@ -110,14 +110,54 @@ export async function getMarketExteriorRanking() {
     return entries.filter(({ exterior }) => exterior?.name).map(({ exterior }) => exteriorOption(exterior));
 }
 
+const RISK_PLATFORMS = new Set(["qq", "wechat"]);
+const RISK_REASON_LABELS = {
+    scam: "诈骗跑路",
+    chargeback: "恶意找回 / 退款",
+    impersonate: "冒充担保 / 中介",
+    fake_trade: "虚假交易 / 诱导私下",
+    other: "其他违规",
+};
+
 export async function lookupRisk(type, account) {
-    const key = account.trim();
-    const { data } = await $cms().get("/api/cms/menu-group/anti-fraud");
-    const group = unpack(data);
-    if (!Array.isArray(group?.menus)) throw new Error("防骗名单尚未配置，请稍后再查");
-    const menuType = type === "wechat" ? "wx" : type;
-    const entry = group.menus.find(entry => entry.type === menuType && entry.val?.trim() === key);
-    return entry ? { summary: entry.remark } : null;
+    const key = String(account ?? "").trim();
+    if (!key) return null;
+    const platform = type === "wx" ? "wechat" : String(type ?? "").trim().toLowerCase();
+    if (!RISK_PLATFORMS.has(platform)) {
+        throw new Error("目前仅支持查询 QQ 和微信号");
+    }
+    let data;
+    try {
+        const res = await $cms({ mute: true }).get("/api/cms/pvx/exterior/blacklist/check", {
+            params: { platform, account: key },
+        });
+        data = res?.data;
+    } catch (err) {
+        if (err?.response?.status === 429) {
+            throw new Error("查询过于频繁，请稍后再试");
+        }
+        const msg = err?.response?.data?.msg ?? err?.data?.msg ?? err?.message;
+        throw new Error(msg ?? "防骗查询失败，请稍后重试");
+    }
+    const result = unpack(data);
+    if (!result || typeof result.hit !== "boolean") {
+        throw new Error("防骗查询暂不可用，请稍后再查");
+    }
+    if (!result.hit || !Array.isArray(result.matches) || !result.matches.length) {
+        return null;
+    }
+    const match = result.matches[0];
+    return {
+        id: match?.id,
+        platform: match?.platform ?? platform,
+        account: match?.account ?? key,
+        reasonType: match?.reason_type ?? "",
+        reasonLabel: RISK_REASON_LABELS[match?.reason_type] ?? "",
+        summary: match?.summary ?? "",
+        nickname: match?.nickname ?? "",
+        server: match?.server ?? "",
+        updatedAt: match?.updated_at ?? "",
+    };
 }
 
 export async function getMarketDisclaimer() {

@@ -38,6 +38,7 @@
 
         <div class="risk-result" role="status">
             <el-alert v-if="message" :title="message" :type="tone" :closable="false" show-icon>
+                <p v-if="record?.reasonLabel" class="risk-reason">风险类型：{{ record.reasonLabel }}</p>
                 <p v-if="record?.summary" class="risk-summary">{{ record.summary }}</p>
             </el-alert>
         </div>
@@ -170,11 +171,15 @@ export default {
         border-radius: @pvx-radius-small;
     }
 }
+.risk-reason,
 .risk-summary {
     margin: 6px 0 0;
     color: @pvx-text-regular;
     line-height: 1.6;
     white-space: pre-wrap;
+}
+.risk-reason {
+    font-weight: 600;
 }
 .risk-hint {
     display: flex;

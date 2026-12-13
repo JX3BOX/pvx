@@ -4,7 +4,7 @@ PVX 入口为 `/exterior/market`。OS 在“休闲版 → 外观管理 → 黑�
 
 ## 运营配置
 
-- 在 OS 的「休闲版 → 菜单管理」维护菜单组 `anti-fraud`，自定义字段为 `type,val,remark`。type 填 `qq` 或 `wx`，val 填完整账号，remark 填可公开的风险说明。前台按类型及完整账号匹配，查询会读取整组公开数据。
+- 在 OS 的「休闲版 → 外观管理 → 黑号名单」（`#/omp/pvx/exterior-blacklist`）维护黑号名单，录入即生效。前台「交易避雷」与「联系卖家 → 查风险」目前支持 QQ 和微信，通过 `GET /api/cms/pvx/exterior/blacklist/check` 按平台与完整账号精确查询，不拉取全量名单，也不返回后台留档证据图与内部备注。
 - 在「休闲版 → 公告管理」维护 `exterior_market_tip` 的完整免责声明正文。前台通过 `GET /api/cms/breadcrumb/exterior_market_tip` 读取 `data.html`，正文为空或请求失败时显示「免责声明暂不可用」。Web 反馈链接带卖单 ID 和来源页，反馈中心自动预填「魔盒官网」和「举报」。
 - 发布和编辑要求登录、达到 Lv4 并通过账号认证（同返图规则），QQ 和微信至少填一项。卖单按具体外观 key 关联，礼盒与单件分别报价。前台仅展示有可信来源的实名状态。
 
@@ -16,4 +16,4 @@ PVX 和 OS 分别通过各自的 CMS 配置读写同一批 `exterior_sale` 文�
 
 发布弹窗打开后自动带入黑市当前选中的外观。已有可交易数据时直接复用，仅有外观编号时查询详情确认可交易。预填只填入尚未选择的外观字段。
 
-前台列表只展示 CMS 中的魔盒卖单。真实站内卖单、我的发布、OS 管理以及风险名单均直接读取 CMS。未配置风险菜单时显示查询暂不可用。OS 开发环境的原单链接默认指向 `http://localhost:12028`，可用 `VUE_APP_MARKET_PREVIEW_ORIGIN` 调整。
+前台列表只展示 CMS 中的魔盒卖单。真实站内卖单、我的发布、OS 管理以及黑号名单查询均直接读取 CMS。查询异常时显示查询暂不可用。OS 开发环境的原单链接默认指向 `http://localhost:12028`，可用 `VUE_APP_MARKET_PREVIEW_ORIGIN` 调整。

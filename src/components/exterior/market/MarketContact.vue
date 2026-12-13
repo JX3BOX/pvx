@@ -47,6 +47,9 @@
                 </el-icon>
                 <div>
                     <strong>{{ risks[entry.type].message }}</strong>
+                    <p v-if="risks[entry.type].reasonLabel" class="risk-reason">
+                        风险类型：{{ risks[entry.type].reasonLabel }}
+                    </p>
                     <p v-if="risks[entry.type].summary" class="risk-summary">{{ risks[entry.type].summary }}</p>
                     <p v-if="risks[entry.type].tone !== 'error'">名单可能有遗漏，交易前请核实卖家身份和物品信息。</p>
                 </div>
@@ -122,7 +125,8 @@ export default {
                 this.risks[type] = {
                     tone: record ? "warning" : "info",
                     message: record ? "该账号有公开风险记录" : "暂未查到该账号的公开风险记录",
-                    summary: record?.summary,
+                    reasonLabel: record?.reasonLabel ?? "",
+                    summary: record?.summary ?? "",
                 };
             } catch (error) {
                 this.risks[type] = {

@@ -98,22 +98,39 @@ async function verify(env) {
     }
     assert.equal(requests[4].payload.post_subtype, "sold");
     assert.equal(requests[5].payload.post_subtype, "withdrawn");
-    body.data = { menus: [
-        { type: "wx", val: "test_wechat", remark: "微信测试记录" },
-        { type: "qq", val: "0123456", remark: "QQ 测试记录" },
-    ] };
-    assert.equal((await service.lookupRisk("wechat", " test_wechat ")).summary, "微信测试记录");
-    assert.equal(requests.at(-1).path, "/api/cms/menu-group/anti-fraud");
-    assert.equal((await service.lookupRisk("qq", "0123456")).summary, "QQ 测试记录");
+    body.data = {
+        hit: true,
+        matches: [{ id: 1, platform: "wechat", account: "test_wechat", reason_type: "scam", summary: "微信测试记录" }],
+    };
+    const wechatRisk = await service.lookupRisk("wechat", " test_wechat ");
+    assert.equal(wechatRisk.summary, "微信测试记录");
+    assert.equal(wechatRisk.reasonLabel, "诈骗跑路");
+    assert.equal(requests.at(-1).path, "/api/cms/pvx/exterior/blacklist/check");
+    assert.deepEqual(JSON.parse(JSON.stringify(requests.at(-1).payload.params)), {
+        platform: "wechat",
+        account: "test_wechat",
+    });
+    body.data = {
+        hit: true,
+        matches: [{ id: 2, platform: "qq", account: "0123456", reason_type: "impersonate", summary: "QQ 测试记录" }],
+    };
+    const qqRisk = await service.lookupRisk("qq", "0123456");
+    assert.equal(qqRisk.summary, "QQ 测试记录");
+    assert.equal(qqRisk.reasonLabel, "冒充担保 / 中介");
+    assert.deepEqual(JSON.parse(JSON.stringify(requests.at(-1).payload.params)), {
+        platform: "qq",
+        account: "0123456",
+    });
+    body.data = { hit: false, matches: [] };
     assert.equal(await service.lookupRisk("qq", "123456"), null);
-    assert.equal(await service.lookupRisk("qq", "test_wechat"), null);
+    await assert.rejects(service.lookupRisk("alipay", "bad@example.com"), /仅支持查询 QQ 和微信号/);
     const disclaimer = "第一段免责声明。\n\n第二段免责声明。";
     body.data = { html: disclaimer };
     assert.equal(await service.getMarketDisclaimer(), disclaimer);
     assert.equal(requests.at(-1).path, "/api/cms/breadcrumb/exterior_market_tip");
     body.data = null;
     assert.equal(await service.getMarketDisclaimer(), "");
-    await assert.rejects(service.lookupRisk("qq", "0123456"), /尚未配置/);
+    await assert.rejects(service.lookupRisk("qq", "0123456"), /暂不可用/);
     body.code = 1;
     body.msg = "发布失败";
     await assert.rejects(service.saveSale({ name: "礼盒" }), /发布失败/);
