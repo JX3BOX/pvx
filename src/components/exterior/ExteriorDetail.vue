@@ -8,6 +8,21 @@
 
             <!-- 操作按钮组（收藏 / 加入仓库 / 带入试衣间） -->
             <div class="m-ext-actions">
+                <router-link
+                    class="el-button"
+                    :to="{ name: 'exterior-market', query: { item: item.key, itemName: item.name } }"
+                >
+                    <el-icon class="el-icon--left"><Shop /></el-icon>
+                    {{ $t("pages.index.ui.menus.market") }}
+                </router-link>
+                <router-link
+                    v-if="!item.local_preview && item.tradable_item"
+                    class="el-button"
+                    :to="publishSaleRoute"
+                >
+                    <el-icon class="el-icon--left" aria-hidden="true"><Plus /></el-icon>
+                    发布卖单
+                </router-link>
                 <el-button
                     v-if="!item.local_preview"
                     :type="starred ? 'primary' : 'default'"
@@ -247,6 +262,7 @@
                 :query-keys="showcaseTarget.queryKeys"
                 :canonical-name="showcaseTarget.publishName"
                 :is-canonical-redirect="showcaseTarget.isCanonicalRedirect"
+                @featured-images="featuredImages = $event"
             />
         </slot>
 
@@ -261,7 +277,7 @@
 </template>
 
 <script>
-import { Box, Picture, Star, StarFilled, View } from "@element-plus/icons-vue";
+import { Box, Picture, Plus, Shop, Star, StarFilled, View } from "@element-plus/icons-vue";
 import ExteriorDetailTitle from "@/components/exterior/ExteriorDetailTitle.vue";
 import ExteriorDiscussion from "@/components/exterior/ExteriorDiscussion.vue";
 import ExteriorModelPreview from "@/components/exterior/ExteriorModelPreview.vue";
@@ -270,12 +286,23 @@ import ExteriorShowcase from "@/components/exterior/ExteriorShowcase.vue";
 import ExteriorStageHint from "@/components/exterior/ExteriorStageHint.vue";
 import ExteriorWarehouseEntryDialog from "@/components/exterior/ExteriorWarehouseEntryDialog.vue";
 import PvxSurface from "@/components/design/PvxSurface.vue";
+import { exteriorOption } from "@/service/exterior-market";
 import pageOptions from "./exterior-detail-options";
 
 export default {
     name: "ExteriorDetail",
-    components: { Box, ExteriorDetailTitle, ExteriorDiscussion, ExteriorModelPreview, ExteriorRelatedGraph, ExteriorShowcase, ExteriorStageHint, ExteriorWarehouseEntryDialog, Picture, PvxSurface, Star, StarFilled, View },
+    components: { Box, ExteriorDetailTitle, ExteriorDiscussion, ExteriorModelPreview, ExteriorRelatedGraph, ExteriorShowcase, ExteriorStageHint, ExteriorWarehouseEntryDialog, Picture, Plus, PvxSurface, Shop, Star, StarFilled, View },
     mixins: [pageOptions],
+    computed: {
+        publishSaleRoute() {
+            const { __env, __theme } = this.$route.query;
+            return {
+                name: "exterior-market",
+                query: { item: this.item.key, itemName: this.item.name, publish: "1", __env, __theme },
+                state: { exteriorPublishItem: exteriorOption(this.item) },
+            };
+        },
+    },
 };
 </script>
 

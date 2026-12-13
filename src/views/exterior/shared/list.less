@@ -167,7 +167,8 @@
     }
 
     .el-radio-group { gap: @pvx-space-2; }
-    .el-radio-button .el-radio-button__inner {
+    .el-radio-button .el-radio-button__inner,
+    .u-ext-filter-toggle {
         min-width: 88px;
         height: 36px;
         padding: 0 @pvx-space-3;
@@ -178,8 +179,21 @@
         box-shadow: none;
         line-height: 34px;
     }
+    .u-ext-filter-toggle {
+        border-color: @pvx-border;
+        font-size: var(--el-font-size-base);
+        font-weight: var(--el-font-weight-primary);
+        cursor: pointer;
+
+        &:hover { border-color: @pvx-primary; }
+        &:focus-visible {
+            outline: 2px solid @pvx-primary;
+            outline-offset: 2px;
+        }
+    }
     .el-radio-button:hover .el-radio-button__inner,
-    .el-radio-button.is-active .el-radio-button__inner {
+    .el-radio-button.is-active .el-radio-button__inner,
+    .u-ext-filter-toggle[aria-pressed="true"] {
         color: white;
         background: @pvx-primary;
         border-color: @pvx-primary;

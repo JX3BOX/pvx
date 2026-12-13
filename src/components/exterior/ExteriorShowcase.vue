@@ -443,6 +443,7 @@ function extractTextFromHtml(html) {
 }
 
 export default {
+    emits: ["featured-images"],
     mixins: [responsivePagination],
     name: "ExteriorShowcase",
     components: { PvxSectionHeader, Camera, Comment, Delete, Edit, Picture, Plus, Star, PvxSurface, PvxEmptyState },
@@ -590,6 +591,10 @@ export default {
                 const [res, myList] = await Promise.all([publicPromise, myPromise]);
                 if (controller.signal.aborted) return;
 
+                if (targetPage === 1) {
+                    const featured = res.list.filter(this.isFeatured);
+                    this.$emit("featured-images", featured.map(this.cardCover).filter(Boolean));
+                }
                 const publicIds = new Set(res.list.map((item) => Number(item.ID)));
                 const myPending = (myList || []).filter(
                     (item) =>

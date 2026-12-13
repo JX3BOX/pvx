@@ -20,6 +20,12 @@ const router = createRouter({
             meta: { i18n: { title: "pages.index.ui.menus.exterior" } },
         },
         {
+            name: "exterior-market",
+            path: "/market",
+            component: () => import("@/views/exterior/Market.vue"),
+            meta: { i18n: { title: "pages.index.ui.menus.market" } },
+        },
+        {
             name: "exterior-house",
             path: "/house",
             component: () => import("@/views/exterior/House.vue"),
@@ -44,6 +50,9 @@ const router = createRouter({
     ],
     scrollBehavior(to, from, savedPosition) {
         if (savedPosition) return savedPosition;
+        if (to.name === "exterior-market" && from.query.from === "market" && router.options.history.state.exteriorMarketReturnSale != null) {
+            return false;
+        }
         if (isCatalogList(to) && from.name === "exterior-list" && from.query.id && catalogScrollPosition) {
             return catalogScrollPosition;
         }

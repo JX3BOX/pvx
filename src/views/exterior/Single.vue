@@ -3,7 +3,7 @@
         <ExteriorBackNav
             show-favorites
             show-warehouse
-            :back-label="$t('exterior.backToList')"
+            :back-label="backLabel"
             :to="listRoute"
             @open-favorites="favoritesVisible = true"
         />

@@ -28,6 +28,7 @@ export default {
         return {
             previewRole: null,
             selectedMediaId: "",
+            featuredImages: [],
             graphNodes: [],
             graphEdges: [],
             isPro: false,
@@ -122,13 +123,29 @@ export default {
             pushGroup(this.item.images?.portrait, "portrait");
             return list;
         },
+        marketMedia() {
+            const photos = [];
+            const seen = new Set();
+            const append = (urls, kind, label) => {
+                for (const value of urls) {
+                    const url = resolveExteriorAssetUrl(value);
+                    if (!url || seen.has(url)) continue;
+                    seen.add(url);
+                    photos.push({ id: kind + ":" + photos.length, kind, label, url });
+                }
+            };
+            append(this.item.images?.wanbaolou || [], "wanbaolou", "万宝楼");
+            append(this.featuredImages, "showcase", "精选返图");
+            return photos;
+        },
         // 全家福细节与近景特写排在前方，随后展示四体型全身封面；武器等多阶段细节与 cover.all 重图时自动去重。
         stageMediaList() {
             const groupUrls = new Set(this.groupPhotos.map((entry) => entry.url));
             const filteredCovers = this.bodyCovers.filter(
                 (entry) => entry.role != null || !groupUrls.has(entry.url)
             );
-            return [...this.groupPhotos, ...filteredCovers];
+            const marketUrls = new Set(this.marketMedia.map(entry => entry.url));
+            return [...this.marketMedia, ...[...this.groupPhotos, ...filteredCovers].filter(entry => !marketUrls.has(entry.url))];
         },
         allMediaUrls() {
             const seen = new Set();
@@ -145,7 +162,7 @@ export default {
         },
         defaultMedia() {
             const roleMatch = this.bodyCovers.find((entry) => entry.role === this.preferredRole);
-            return this.groupPhotos[0] || roleMatch || this.bodyCovers[0] || null;
+            return this.marketMedia[0] || this.groupPhotos[0] || roleMatch || this.bodyCovers[0] || null;
         },
         activeMedia() {
             return this.stageMediaList.find((entry) => entry.id === this.selectedMediaId) || this.defaultMedia;

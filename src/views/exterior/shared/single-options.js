@@ -15,7 +15,22 @@ export default {
         };
     },
     computed: {
+        backLabel() {
+            return this.$t(this.$route.query.from === "market" ? "exterior.backToMarket" : "exterior.backToList");
+        },
         listRoute() {
+            if (this.$route.query.from === "market") {
+                const origin = this.$router.options.history.state.exteriorMarketReturn;
+                return {
+                    name: "exterior-market",
+                    query: origin?.query || { __env: this.$route.query.__env, __theme: this.$route.query.__theme },
+                    state: {
+                        exteriorMarketView: origin?.view || null,
+                        exteriorMarketReturnSale: origin?.saleId ?? null,
+                    },
+                    replace: true,
+                };
+            }
             return { name: "exterior-list", query: { view: this.$route.query.view } };
         },
     },

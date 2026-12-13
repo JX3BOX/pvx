@@ -1,7 +1,7 @@
 <template>
     <div class="m-ext-single-page" :class="appThemeClass">
         <nav class="m-ext-app-page-nav">
-            <router-link class="u-ext-app-page-nav-button" :to="listRoute" :aria-label="$t('exterior.backToList')">
+            <router-link class="u-ext-app-page-nav-button" :to="listRoute" :aria-label="backLabel">
                 <svg viewBox="0 0 512 512" aria-hidden="true">
                     <path
                         d="M328 112 184 256l144 144"
