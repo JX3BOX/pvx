@@ -11,7 +11,7 @@
         <div class="m-main p-exterior" :class="{ 'is-studio': isStudio }">
             <PvxPageShell class="m-exterior-shell" :class="shellModifierClass" :full-height="!isStudio">
                 <router-view v-slot="{ Component }">
-                    <keep-alive include="ExteriorList,ExteriorAppList">
+                    <keep-alive :include="cachedViews">
                         <component v-if="detailId" :is="detailView" :detail-id="detailId" />
                         <component v-else :is="appView || Component" :key="routeViewKey" />
                     </keep-alive>
@@ -33,6 +33,7 @@ const ExteriorSingle = defineAsyncComponent(() => import("./Single.vue"));
 const ExteriorAppSingle = defineAsyncComponent(() => import("./AppSingle.vue"));
 const appViews = {
     "exterior-list": defineAsyncComponent(() => import("./AppList.vue")),
+    "exterior-market": defineAsyncComponent(() => import("./AppMarket.vue")),
     "exterior-studio": defineAsyncComponent(() => import("./AppStudio.vue")),
     "exterior-house": defineAsyncComponent(() => import("./AppHouse.vue")),
 };
@@ -63,6 +64,14 @@ export default {
         },
         appView() {
             return this.isAppEmbedded ? appViews[this.$route.name] : null;
+        },
+        cachedViews() {
+            // 仅在黑市和卖单关联的外观详情之间保留已追加的列表。
+            const { name, query } = this.$route;
+            const keepMarket = name === "exterior-market" || (this.detailId && query.from === "market");
+            return this.isAppEmbedded && keepMarket
+                ? "ExteriorList,ExteriorAppList,ExteriorAppMarket"
+                : "ExteriorList,ExteriorAppList";
         },
         routeViewKey() {
             return `${this.$route.name}:${this.isAppEmbedded ? "app" : "web"}`;

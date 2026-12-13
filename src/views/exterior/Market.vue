@@ -77,7 +77,7 @@
             </div>
             <PvxEmptyState v-if="loading" title="正在查询出售信息…" role="status" />
             <PvxEmptyState v-else-if="error" :title="error" role="alert" illustrated>
-                <template #action><el-button round @click="load">重新加载</el-button></template>
+                <template #action><el-button round @click="load()">重新加载</el-button></template>
             </PvxEmptyState>
             <PvxEmptyState
                 v-else-if="!rows.length"
@@ -106,7 +106,7 @@
                 :total="total"
                 :pager-count="5"
                 layout="prev, pager, next"
-                @current-change="changePage"
+                @current-change="load"
             />
         </PvxSurface>
 
@@ -130,263 +130,25 @@
 </template>
 
 <script>
-import { defineAsyncComponent, markRaw } from "vue";
-import User from "@jx3box/jx3box-common/js/user";
-import serverNames from "@jx3box/jx3box-data/data/server/server_std.json";
+import { markRaw } from "vue";
 import { Lock, Plus, Search, TrendCharts } from "@element-plus/icons-vue";
-import { ElMessage, ElMessageBox } from "element-plus";
-import PvxSurface from "@/components/design/PvxSurface.vue";
-import PvxEmptyState from "@/components/design/PvxEmptyState.vue";
-import PvxSectionHeader from "@/components/design/PvxSectionHeader.vue";
-import MarketExteriorSelect from "@/components/exterior/market/MarketExteriorSelect.vue";
-import MarketListing from "@/components/exterior/market/MarketListing.vue";
-import MarketContact from "@/components/exterior/market/MarketContact.vue";
-import MarketRisk from "@/components/exterior/market/MarketRisk.vue";
-import MarketSaleForm from "@/components/exterior/market/MarketSaleForm.vue";
-import publishAccess from "@/components/exterior/market/publish-access";
-import { searchMarket, changeSaleStatus } from "@/service/exterior-market";
-
-const MarketCompare = defineAsyncComponent(() => import("@/components/exterior/market/MarketCompare.vue"));
-
-function message(error, fallback) {
-    return error.response?.data?.msg || error.message || fallback;
-}
+import marketOptions from "./shared/market-options";
 
 export default {
     name: "ExteriorMarket",
-    mixins: [publishAccess],
-    components: {
-        MarketContact, Search, PvxEmptyState, PvxSurface, PvxSectionHeader,
-        MarketExteriorSelect, MarketListing, MarketRisk, MarketSaleForm, MarketCompare,
-    },
+    components: { Search },
+    mixins: [marketOptions],
     data() {
-        const {
-            exteriorMarketView: view,
-            exteriorMarketReturnSale: returnSaleId,
-            exteriorPublishItem: item,
-        } = this.$router.options.history.state;
-        const prefilled = item?.exteriorKey === this.$route.query.item && item?.tradable === true;
         return {
             TrendCharts: markRaw(TrendCharts),
-            comparisonItem: null,
             Lock: markRaw(Lock),
             Plus: markRaw(Plus),
-            servers: [...new Set(serverNames)],
-            server: view?.server || "",
-            tabs: [
-                { label: "全部出售", mine: false },
-                { label: "我的发布", mine: true },
-            ],
-            mine: Boolean(view?.mine && User.isLogin()),
-            draftKeyword: view?.keyword || "",
-            keyword: view?.keyword || "",
-            searchTimer: null,
-            limit: 18,
-            page: view?.page || 1,
-            returnSaleId,
-            rows: [],
-            total: 0,
-            loading: true,
-            request: 0,
-            error: "",
-            risk: null,
-            contact: null,
-            showForm: false,
-            editing: null,
-            formExteriorKey: "",
-            preparedExterior: prefilled ? item : null,
-            checking: false,
-            changing: "",
         };
-    },
-    computed: {
-        marketView() {
-            const { mine, server, keyword, page } = this;
-            return { mine, server, keyword, page };
-        },
-        marketReturn() {
-            const query = { ...this.$route.query };
-            delete query.publish;
-            return { query, view: this.marketView };
-        },
-        initialItem() {
-            const item = this.preparedExterior;
-            return item?.exteriorKey === this.formExteriorKey ? item : null;
-        },
-        itemKey() {
-            return String(this.$route.query.item || "");
-        },
-        itemName() {
-            return String(this.$route.query.itemName || "");
-        },
-        selectedExterior() {
-            return this.itemKey ? { exteriorKey: this.itemKey, name: this.itemName || this.itemKey } : null;
-        },
-        saleId() {
-            return String(this.$route.query.sale || "");
-        },
-    },
-    watch: {
-        "$route.query": {
-            immediate: true,
-            handler(query, previous) {
-                if (!previous) this.load();
-                else if (query.item !== previous.item || query.sale !== previous.sale) this.firstPage();
-                if (query.publish === "1" && previous?.publish !== "1") this.openRouteForm();
-            },
-        },
-    },
-    beforeUnmount() {
-        clearTimeout(this.searchTimer);
     },
     beforeRouteLeave(to) {
         if (to.name === "exterior-list" && to.query.from === "market") {
             this.$router.options.history.replace(this.$route.fullPath, { exteriorMarketView: this.marketView });
         }
-    },
-    methods: {
-        async load() {
-            const request = ++this.request;
-            this.loading = true;
-            this.error = "";
-            try {
-                const result = await searchMarket({
-                    keyword: this.keyword,
-                    server: this.server,
-                    exteriorKey: this.itemKey,
-                    sale: this.saleId,
-                    mine: this.mine,
-                    page: this.page,
-                    limit: this.limit,
-                });
-                if (request !== this.request) return;
-                this.rows = result.list;
-                this.total = result.total;
-            } catch (error) {
-                if (request === this.request) this.error = message(error, "出售信息加载失败");
-            } finally {
-                if (request === this.request) this.loading = false;
-            }
-            if (request === this.request && !this.error && this.returnSaleId != null) {
-                await this.$nextTick();
-                if (request !== this.request) return;
-                document.getElementById("market-sale-" + this.returnSaleId)?.scrollIntoView({ block: "center" });
-                this.returnSaleId = null;
-            }
-        },
-        firstPage() {
-            this.changePage(1);
-        },
-        changePage(page) {
-            this.page = page;
-            this.load();
-        },
-        scheduleSearch() {
-            clearTimeout(this.searchTimer);
-            if (this.draftKeyword === this.keyword) return;
-            this.searchTimer = setTimeout(() => this.applyFilters(), 350);
-        },
-        applyFilters() {
-            clearTimeout(this.searchTimer);
-            if (this.draftKeyword === this.keyword && this.page === 1 && !this.error) return;
-            this.keyword = this.draftKeyword;
-            this.firstPage();
-        },
-        switchScope(mine) {
-            if (mine && !User.isLogin()) return User.toLogin();
-            if (this.mine === mine) return;
-            this.mine = mine;
-            this.resetFilters();
-        },
-        resetFilters() {
-            clearTimeout(this.searchTimer);
-            this.draftKeyword = "";
-            this.keyword = "";
-            this.server = "";
-            if (this.itemKey || this.saleId) this.clearItem();
-            else this.firstPage();
-        },
-        clearItem() {
-            const query = { ...this.$route.query };
-            delete query.item;
-            delete query.itemName;
-            delete query.sale;
-            this.$router.replace({ query });
-        },
-        clearSale() {
-            const query = { ...this.$route.query };
-            delete query.sale;
-            this.$router.replace({ query });
-        },
-        selectExterior(item) {
-            if (!item) return this.clearItem();
-            if (item.tradable !== true) return;
-            this.preparedExterior = item;
-            const query = { ...this.$route.query, item: item.exteriorKey, itemName: item.name };
-            delete query.sale;
-            this.$router.replace({ query });
-        },
-        compare(row) {
-            clearTimeout(this.searchTimer);
-            this.draftKeyword = "";
-            this.keyword = "";
-            const query = { ...this.$route.query, item: row.exteriorKey, itemName: row.name };
-            delete query.sale;
-            if (row.exteriorKey === this.itemKey && !this.saleId) this.firstPage();
-            else this.$router.push({ query });
-        },
-        openComparison(item = this.selectedExterior) {
-            if (item?.exteriorKey) this.comparisonItem = item;
-        },
-        openRisk(type = "qq", account = "") {
-            this.contact = null;
-            this.risk = { type, account: String(account) };
-        },
-        async openForm(row = null) {
-            if (this.checking) return;
-            this.checking = true;
-            try {
-                if (!(await this.checkPublishAccess())) return;
-                this.editing = row;
-                this.formExteriorKey = row ? "" : this.itemKey;
-                this.showForm = true;
-            } catch (error) {
-                ElMessage.error(message(error, "无法打开发布表单，请重试"));
-            } finally {
-                this.checking = false;
-            }
-        },
-        async openRouteForm() {
-            const route = this.$route;
-            await this.openForm();
-            if (this.$route !== route) return;
-            const query = { ...route.query };
-            delete query.publish;
-            await this.$router.replace({ query, state: { exteriorPublishItem: null } });
-        },
-        afterSave() {
-            this.showForm = false;
-            this.mine = true;
-            this.resetFilters();
-        },
-        async changeStatus(row, status) {
-            if (this.changing) return;
-            const action = status === "sold" ? "标为已售" : "撤下";
-            this.changing = row.id;
-            try {
-                await ElMessageBox.confirm("确定将「" + row.name + "」" + action + "？", action, {
-                    confirmButtonText: "确认",
-                    cancelButtonText: "取消",
-                });
-                await changeSaleStatus(row, status);
-                ElMessage.success("出售状态已更新");
-                await this.load();
-            } catch (error) {
-                if (error !== "cancel" && error !== "close") ElMessage.error(message(error, "更新失败"));
-            } finally {
-                this.changing = "";
-            }
-        },
     },
 };
 </script>

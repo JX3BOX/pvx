@@ -3,6 +3,8 @@
         :model-value="true"
         title="外观比价"
         class="m-market-compare-dialog"
+        :class="isApp ? ['m-market-app-ui', appThemeClass] : ''"
+        :align-center="isApp"
         width="min(960px, calc(100vw - 24px))"
         top="3vh"
         append-to-body
@@ -86,6 +88,7 @@ import { init, use } from "echarts/core";
 import { BarChart, LineChart } from "echarts/charts";
 import { AxisPointerComponent, GridComponent, LegendComponent, MarkLineComponent, TooltipComponent } from "echarts/components";
 import { CanvasRenderer } from "echarts/renderers";
+import appThemeOptions from "@/views/exterior/shared/app-theme-options";
 import { distributionChart, trendChart } from "./comparison-charts";
 import { makeComparisonSample, mean, percentile, priceDistribution, priceText, trendPeriods } from "./comparison-sample";
 
@@ -97,6 +100,7 @@ const percentChange = (current, previous) => (current / previous - 1) * 100;
 
 export default {
     name: "MarketCompare",
+    mixins: [appThemeOptions],
     components: { Histogram, TrendCharts },
     props: { initialItem: { type: Object, required: true } },
     emits: ["close"],
@@ -181,10 +185,12 @@ export default {
             return "按相同价格区间比较两个平台在售挂牌的样本占比。";
         },
         chartOption() {
-            if (this.showTrend) return trendChart(this.periods);
-            if (this.showChips) return distributionChart(this.chips.buckets, ["成交筹码", "最低档挂牌"], this.chips.reference);
+            const appTheme = this.isApp ? this.appTheme : null;
+            if (this.showTrend) return trendChart(this.periods, appTheme);
+            if (this.showChips) return distributionChart(this.chips.buckets, ["成交筹码", "最低档挂牌"], { reference: this.chips.reference, appTheme });
             const { box, step } = this.sample;
-            return distributionChart(priceDistribution(box, this.sample[this.tab], step), ["魔盒挂牌", platforms[this.tab] + "挂牌"]);
+            const buckets = priceDistribution(box, this.sample[this.tab], step);
+            return distributionChart(buckets, ["魔盒挂牌", platforms[this.tab] + "挂牌"], { appTheme });
         },
     },
     watch: {
@@ -242,7 +248,7 @@ export default {
     border-radius: @pvx-radius-small;
 }
 :global(.m-market-compare-dialog .el-dialog__headerbtn:hover) {
-    background: @pvx-surface-muted;
+    background: var(--ext-muted, @pvx-surface-muted);
 }
 .compare-heading,
 .chart-header,
@@ -262,8 +268,8 @@ export default {
     width: 42px;
     height: 42px;
     border-radius: @pvx-radius-small;
-    background: @pvx-primary-soft;
-    color: @pvx-primary;
+    background: var(--ext-tint, @pvx-primary-soft);
+    color: var(--ext-accent, @pvx-primary);
     font-size: 20px;
 }
 .compare-heading-copy {
@@ -272,7 +278,7 @@ export default {
 }
 .compare-title {
     margin: 0;
-    color: @pvx-text-primary;
+    color: var(--ext-ink, @pvx-text-primary);
     font-size: 18px;
     line-height: 1.35;
     font-weight: 700;
@@ -280,7 +286,7 @@ export default {
 }
 .compare-subtitle {
     margin: 3px 0 0;
-    color: @pvx-text-secondary;
+    color: var(--ext-secondary, @pvx-text-secondary);
     font-size: 13px;
     line-height: 1.45;
 }
@@ -290,9 +296,9 @@ export default {
 .compare-tabs :deep(.el-tabs__header) {
     margin: 0 0 @pvx-space-3;
     padding: 6px @pvx-space-1;
-    border: 1px solid @pvx-border-light;
+    border: 1px solid var(--ext-line, @pvx-border-light);
     border-radius: @pvx-radius-small;
-    background: @pvx-surface-muted;
+    background: var(--ext-muted, @pvx-surface-muted);
 }
 .compare-tabs :deep(.el-tabs__nav-wrap::after),
 .compare-tabs :deep(.el-tabs__active-bar) {
@@ -305,12 +311,12 @@ export default {
     height: 34px;
     padding-inline: @pvx-space-3;
     border-radius: calc(@pvx-radius-small - 4px);
-    color: @pvx-text-secondary;
+    color: var(--ext-secondary, @pvx-text-secondary);
     font-weight: 600;
 }
 .compare-tabs :deep(.el-tabs__nav-wrap .el-tabs__item.is-active) {
-    background: @pvx-surface;
-    color: @pvx-primary-hover;
+    background: var(--ext-surface, @pvx-surface);
+    color: var(--ext-accent, @pvx-primary-hover);
     box-shadow: @pvx-shadow-xs;
 }
 .stats {
@@ -319,9 +325,9 @@ export default {
     gap: 1px;
     overflow: hidden;
     margin: 0 0 @pvx-space-3;
-    border: 1px solid @pvx-border;
+    border: 1px solid var(--ext-line, @pvx-border);
     border-radius: @pvx-radius-small;
-    background: @pvx-border;
+    background: var(--ext-line, @pvx-border);
 }
 .platform-stats {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -329,20 +335,20 @@ export default {
 .stats > div {
     min-width: 0;
     padding: @pvx-space-2 @pvx-space-3;
-    background: @pvx-surface-muted;
+    background: var(--ext-muted, @pvx-surface-muted);
 }
 .stats dt,
 .compare-note,
 .period-select {
-    color: @pvx-text-secondary;
+    color: var(--ext-secondary, @pvx-text-secondary);
     font-size: 13px;
 }
 .metric-period {
-    color: @pvx-text-muted;
+    color: var(--ext-secondary, @pvx-text-muted);
 }
 .stats dd {
     margin: 3px 0 0;
-    color: @pvx-text-primary;
+    color: var(--ext-ink, @pvx-text-primary);
     font-size: clamp(17px, 2.1vw, 23px);
     font-weight: 700;
     font-variant-numeric: tabular-nums;
@@ -357,7 +363,7 @@ export default {
 .stats .metric-change {
     font-size: 12px;
     font-weight: 500;
-    color: @pvx-text-secondary;
+    color: var(--ext-secondary, @pvx-text-secondary);
 }
 .stats .change-up {
     color: #c73846;
@@ -368,7 +374,7 @@ export default {
 .chart-panel {
     min-width: 0;
     padding: @pvx-space-2;
-    border: 1px solid @pvx-border;
+    border: 1px solid var(--ext-line, @pvx-border);
     border-radius: @pvx-radius-control;
 }
 .chart-header {
@@ -376,11 +382,11 @@ export default {
     justify-content: space-between;
     gap: @pvx-space-1;
     padding-bottom: @pvx-space-2;
-    border-bottom: 1px solid @pvx-border-light;
+    border-bottom: 1px solid var(--ext-line, @pvx-border-light);
 }
 .chart-header h3 {
     margin: 0;
-    color: @pvx-text-primary;
+    color: var(--ext-ink, @pvx-text-primary);
     font-size: 15px;
 }
 .chart-header :deep(.el-radio-button__inner) {
@@ -392,7 +398,7 @@ export default {
     margin: @pvx-space-2 0 @pvx-space-1;
 }
 .chips-stats > div {
-    background: @pvx-surface;
+    background: var(--ext-surface, @pvx-surface);
 }
 .compare-chart {
     width: 100%;
@@ -422,6 +428,58 @@ export default {
     }
     .stats > div {
         padding: @pvx-space-1;
+    }
+}
+</style>
+
+<style lang="less">
+.el-dialog.m-market-compare-dialog.m-market-app-ui {
+    @unit: var(--ext-unit);
+    @text: clamp(12px, calc(@unit * .8125), 14px);
+    --el-dialog-padding-primary: @unit;
+    --el-dialog-border-radius: calc(@unit * 1.2);
+    max-height: 94dvh;
+
+    .el-dialog__body { overscroll-behavior: contain; }
+    .el-dialog__header.show-close { padding-right: 0; }
+    .el-dialog__headerbtn { top: @unit; right: 8px; width: 44px; height: 44px; }
+    .compare-heading { min-height: 44px; gap: 8px; padding-inline-end: 40px; }
+    .compare-heading-icon { width: 32px; height: 32px; font-size: 16px; }
+    .compare-title {
+        display: -webkit-box;
+        overflow: hidden;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        font-size: clamp(15px, calc(@unit * 1.06), 18px);
+    }
+    .compare-tabs .el-tabs__header { margin-bottom: 12px; padding: 4px; }
+    .compare-tabs .el-tabs__nav { width: 100%; gap: 2px; }
+    .compare-tabs .el-tabs__header .el-tabs__nav .el-tabs__item {
+        flex: 1;
+        height: 38px;
+        padding-inline: 0;
+        font-size: @text;
+    }
+    .chart-panel { padding: 0; border: 0; }
+    .chart-header .el-radio-button__inner {
+        min-width: 40px;
+        min-height: 40px;
+        justify-content: center;
+        padding-inline: 10px;
+        font-size: @text;
+    }
+    .stats dt, .compare-subtitle, .compare-note, .period-select { font-size: @text; }
+    .stats dd:not(.metric-change) { font-size: clamp(15px, calc(@unit * 1.06), 19px); }
+    &.m-ext-app-dark {
+        .compare-demo {
+            --el-tag-bg-color: var(--ext-tint);
+            --el-tag-text-color: var(--ext-accent);
+            --el-tag-border-color: var(--ext-selected-border);
+        }
+        .stats .price-value { color: #67d5ed; }
+        .stats .concentration { color: var(--ext-accent); }
+        .stats .change-up { color: #ff928b; }
+        .stats .change-down { color: #63d8b2; }
     }
 }
 </style>

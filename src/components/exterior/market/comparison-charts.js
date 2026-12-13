@@ -15,31 +15,48 @@ const palette = {
 
 const percentText = value => Number(value.toFixed(1)) + "%";
 
-function detailTooltip(title, rows) {
+function detailTooltip(title, rows, text) {
     const details = rows.map(([label, value, color]) =>
         '<div style="display:flex;justify-content:space-between;gap:16px;margin-top:4px"><span>' +
-        label + '</span><strong style="color:' + (color || palette.text) + '">' + value + "</strong></div>"
+        label + '</span><strong style="color:' + (color || text) + '">' + value + "</strong></div>"
     );
     return "<strong>" + title + "</strong>" + details.join("");
 }
 
-const axisLabel = { color: palette.text, hideOverlap: true };
-const splitLine = { lineStyle: { color: palette.grid, type: "dashed" } };
-const base = {
-    textStyle: { color: palette.text },
-    legend: { top: 0, left: 8, itemWidth: 12, itemHeight: 9, textStyle: { color: palette.text } },
-};
-const tooltip = { trigger: "axis", confine: true, axisPointer: { type: "shadow" } };
+function chartStyle(appTheme) {
+    const dark = appTheme === "dark";
+    const text = dark ? "#cbd5e1" : palette.text;
+    const grid = dark ? "#454a52" : palette.grid;
+    const textStyle = { color: text, ...(appTheme && { fontSize: 11 }) };
+    return {
+        text,
+        grid,
+        base: {
+            textStyle,
+            legend: { top: 0, left: 8, itemWidth: 12, itemHeight: 9, textStyle },
+        },
+        axisLabel: { ...textStyle, hideOverlap: true },
+        splitLine: { lineStyle: { color: grid, type: "dashed" } },
+        tooltip: {
+            trigger: "axis",
+            confine: true,
+            axisPointer: { type: "shadow" },
+            ...(dark && { backgroundColor: "#222428", borderColor: grid, textStyle: { color: text } }),
+        },
+    };
+}
 
-export function trendChart(periods) {
+export function trendChart(periods, appTheme) {
+    const { base, axisLabel, splitLine, tooltip, text, grid } = chartStyle(appTheme);
     const category = {
         type: "category",
         data: periods.map(period => period.label),
         axisLabel,
         axisTick: { show: false },
-        axisLine: { lineStyle: { color: palette.grid } },
+        axisLine: { lineStyle: { color: grid } },
     };
     const axis = { type: "value", axisLabel, splitLine, minInterval: 1 };
+    if (appTheme) axis.nameTextStyle = base.textStyle;
     const bar = (name, field, color, xAxisIndex, yAxisIndex) => ({
         type: "bar", name, xAxisIndex, yAxisIndex, barMaxWidth: 18,
         data: periods.map(period => period[field]),
@@ -48,7 +65,10 @@ export function trendChart(periods) {
     return {
         ...base,
         color: [palette.price, palette.listings, palette.favorites, palette.trades],
-        grid: [
+        grid: appTheme ? [
+            { top: 76, left: 36, right: 50, height: "38%" },
+            { top: "66%", bottom: 32, left: 36, right: 50 },
+        ] : [
             { top: 58, left: 48, right: 64, height: "43%" },
             { top: "66%", bottom: 32, left: 48, right: 64 },
         ],
@@ -68,7 +88,7 @@ export function trendChart(periods) {
                     ["上架量", current.listed + " 单", palette.listings],
                     ["收藏数", current.favoriteCount, palette.favorites],
                     ["30 日交易热度", current.tradeHeat + " 笔", palette.trades],
-                ]);
+                ], text);
             },
         },
         xAxis: [
@@ -95,7 +115,9 @@ export function trendChart(periods) {
     };
 }
 
-export function distributionChart(buckets, labels, reference) {
+export function distributionChart(buckets, labels, { reference, appTheme } = {}) {
+    const { base, axisLabel, splitLine, tooltip, text, grid } = chartStyle(appTheme);
+    const markColor = appTheme === "dark" ? text : "#334155";
     const chips = reference !== undefined;
     const positionOf = bucket => {
         if (bucket.low > reference) return "高于基准";
@@ -114,7 +136,7 @@ export function distributionChart(buckets, labels, reference) {
             data: buckets.map(bucket => bucket.label),
             axisLabel: { ...axisLabel, formatter: chips ? label => label.split("–")[0] : undefined },
             axisTick: { show: false },
-            axisLine: { lineStyle: { color: palette.grid } },
+            axisLine: { lineStyle: { color: grid } },
         },
         tooltip: {
             ...tooltip,
@@ -126,7 +148,7 @@ export function distributionChart(buckets, labels, reference) {
                     [labels[1], bucket.secondCount + " 件 · " + percentText(bucket.secondShare)],
                 ];
                 if (chips) rows.splice(1, 0, ["价格位置", positionOf(bucket), colors[positionOf(bucket)]]);
-                return detailTooltip(bucket.label, rows);
+                return detailTooltip(bucket.label, rows, text);
             },
         },
         series: [
@@ -138,8 +160,8 @@ export function distributionChart(buckets, labels, reference) {
                 })),
                 markLine: referenceBucket ? {
                     symbol: "none",
-                    lineStyle: { type: "dashed", color: "#334155" },
-                    label: { formatter: "基准 " + priceText(reference), position: "insideEndTop", color: "#334155" },
+                    lineStyle: { type: "dashed", color: markColor },
+                    label: { formatter: "基准 " + priceText(reference), position: "insideEndTop", color: markColor },
                     data: [{ yAxis: referenceBucket.label }],
                 } : undefined,
             },

@@ -1,7 +1,13 @@
 export default {
     computed: {
+        isApp() {
+            return this.$route.query.__env === "app";
+        },
+        appTheme() {
+            return this.$route.query.__theme === "dark" ? "dark" : "light";
+        },
         appThemeClass() {
-            return this.$route.query.__theme === "dark" ? "m-ext-app-dark" : "m-ext-app-light";
+            return "m-ext-app-" + this.appTheme;
         },
     },
 };
