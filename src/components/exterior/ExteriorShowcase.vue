@@ -447,6 +447,7 @@ export default {
     emits: ["featured-images"],
     mixins: [responsivePagination],
     name: "ExteriorShowcase",
+    inject: { getLinkedShowcasePost: { default: null } },
     components: { ExteriorCover, PvxSectionHeader, Camera, Comment, Delete, Edit, Picture, Plus, Star, PvxSurface, PvxEmptyState },
     props: {
         appThemeClass: { type: String, default: "" },
@@ -534,6 +535,10 @@ export default {
                 if (sig) this.load(1);
             },
         },
+    },
+    mounted() {
+        const post = this.getLinkedShowcasePost?.();
+        if (post) this.openDetailDrawer(post, post);
     },
     beforeUnmount() {
         this.listAbort?.abort();
@@ -839,15 +844,15 @@ export default {
                 this.submitting = false;
             }
         },
-        async openDetailDrawer(post) {
+        async openDetailDrawer(post, fullPost = null) {
             this.detailAbort?.abort();
             this.activePost = post;
-            this.activeFullPost = null;
+            this.activeFullPost = fullPost;
             this.activeDetailIndex = 0;
             this.detailVisible = true;
 
             // 若列表记录尚未包含 post_meta.pics（例如历史发布内容），按需拉取正文补全多图与文字。
-            if (!post.post_meta?.pics?.length || !post.post_excerpt) {
+            if (!fullPost && (!post.post_meta?.pics?.length || !post.post_excerpt)) {
                 const controller = (this.detailAbort = new AbortController());
                 this.detailLoading = true;
                 try {

@@ -12,7 +12,7 @@
             <PvxPageShell class="m-exterior-shell" :class="shellModifierClass" :full-height="!isStudio">
                 <router-view v-slot="{ Component }">
                     <keep-alive include="ExteriorList,ExteriorAppList">
-                        <component v-if="detailId" :is="detailView" :detail-id="detailId" />
+                        <component v-if="detailId || showId" :is="detailView" :key="showId" :detail-id="detailId" :show-id="showId" />
                         <component v-else :is="appView || Component" :key="routeViewKey" />
                     </keep-alive>
                 </router-view>
@@ -58,6 +58,11 @@ export default {
             const { name, query } = this.$route;
             return name === "exterior-list" && typeof query.id === "string" ? query.id : "";
         },
+        showId() {
+            const { name, query } = this.$route;
+            if (name !== "exterior-list" || this.detailId || typeof query.show !== "string") return "";
+            return /^[1-9]\d*$/.test(query.show) ? query.show : "";
+        },
         detailView() {
             return this.isAppEmbedded ? ExteriorAppSingle : ExteriorSingle;
         },
@@ -70,7 +75,7 @@ export default {
         shellModifierClass() {
             if (this.isStudio) return "m-exterior-shell--studio";
             if (this.$route.name === "exterior-house") return "m-exterior-shell--house";
-            return this.detailId ? "m-exterior-shell--detail" : "m-exterior-shell--list";
+            return this.detailId || this.showId ? "m-exterior-shell--detail" : "m-exterior-shell--list";
         },
     },
 };

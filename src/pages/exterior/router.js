@@ -7,7 +7,7 @@ import { tGlobal as t } from "@jx3box/jx3box-ui/i18n";
 let catalogScrollPosition;
 
 function isCatalogList(route) {
-    return route.name === "exterior-list" && !route.query.id;
+    return route.name === "exterior-list" && !route.query.id && !route.query.show;
 }
 
 const router = createRouter({
@@ -53,10 +53,10 @@ const router = createRouter({
         if (to.name === "exterior-market" && from.query.from === "market" && router.options.history.state.exteriorMarketReturnSale != null) {
             return false;
         }
-        if (isCatalogList(to) && from.name === "exterior-list" && from.query.id && catalogScrollPosition) {
+        if (isCatalogList(to) && from.name === "exterior-list" && (from.query.id || from.query.show) && catalogScrollPosition) {
             return catalogScrollPosition;
         }
-        if (to.name !== from.name || to.query.id !== from.query.id) return { top: 0 };
+        if (to.name !== from.name || to.query.id !== from.query.id || to.query.show !== from.query.show) return { top: 0 };
     },
 });
 
