@@ -41,7 +41,7 @@
                 >
                     <div class="m-ext-podium__art">
                         <ExteriorDomainBadge v-if="entry.exterior" :item="entry.exterior" />
-                        <img v-if="entryThumb(entry)" :src="entryThumb(entry)" alt="" />
+                        <ExteriorCover v-if="entry.exterior" :src="entryThumb(entry)" />
                         <Trophy v-else aria-hidden="true" />
                     </div>
                     <div class="m-ext-podium__caption">
@@ -82,8 +82,9 @@
                     @click.left.exact="$emit('select')"
                     class="flex min-w-0 items-center gap-2.5 rounded-lg font-medium text-slate-700 hover:text-indigo-700 focus-visible:outline-2 focus-visible:outline-indigo-500"
                 >
-                    <img
-                        v-if="entryThumb(entry)"
+                    <ExteriorCover
+                        v-if="entry.exterior"
+                        icon-only
                         :src="entryThumb(entry)"
                         alt=""
                         class="size-10 shrink-0 rounded-lg border border-slate-100 bg-slate-100 object-cover object-top"
@@ -154,7 +155,7 @@
 import { ElMessage } from "element-plus";
 import { StarFilled, Top, Trophy } from "@element-plus/icons-vue";
 import User from "@jx3box/jx3box-common/js/user";
-import { iconLink } from "@jx3box/jx3box-common/js/utils";
+import ExteriorCover from "./ExteriorCover.vue";
 import PvxActionButton from "@/components/design/PvxActionButton.vue";
 import PvxEmptyState from "@/components/design/PvxEmptyState.vue";
 import ExteriorDomainBadge from "./ExteriorDomainBadge.vue";
@@ -170,7 +171,7 @@ const PREVIEW_LIMIT = 3;
 
 export default {
     name: "ExteriorStarList",
-    components: { ExteriorDomainBadge, PvxActionButton, PvxEmptyState, StarFilled, Top, Trophy },
+    components: { ExteriorCover, ExteriorDomainBadge, PvxActionButton, PvxEmptyState, StarFilled, Top, Trophy },
     emits: ["ranking-loaded", "select"],
     props: {
         view: { type: String, required: true },
@@ -215,7 +216,6 @@ export default {
         this.requestId++;
     },
     methods: {
-        iconLink,
         podiumNameParts(name) {
             return name.split("·").map((segment, index) => {
                 const letters = Array.from(segment);
@@ -229,12 +229,7 @@ export default {
             return entry.exterior_key || entry.exterior_id || entry.exterior?.key || "";
         },
         entryThumb(entry) {
-            const cover = pickExteriorCover(entry.exterior?.images, this.activeRole);
-            if (cover) return cover;
-            if (Number(entry.exterior?.icon_id) > 0) {
-                return iconLink(entry.exterior.icon_id, this.$store.state.client);
-            }
-            return "";
+            return pickExteriorCover(entry.exterior?.images, this.activeRole);
         },
         domainLabel(entry) {
             const domain = entry.exterior?.domain;

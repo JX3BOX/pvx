@@ -7,9 +7,9 @@
         >
             <template #icon><Camera /></template>
             <template #action>
-                <el-button type="primary" plain round size="small" @click="openPublishDrawer">
+                <el-button type="primary" round size="small" @click="openPublishDrawer">
                     <el-icon class="el-icon--left"><Camera /></el-icon>
-                    {{ $t("exterior.publishShowcase") }}
+                    {{ $t("exterior.publishShowcaseShort") }}
                 </el-button>
             </template>
         </PvxSectionHeader>
@@ -33,14 +33,12 @@
                     @keydown.enter.prevent="openDetailDrawer(post)"
                 >
                     <div class="m-show-card__media">
-                        <img
-                            v-if="cardCover(post)"
+                        <ExteriorCover
                             :src="cardCover(post)"
                             :alt="post.post_title || $t('exteriorPreview.post')"
-                            loading="lazy"
+                            :size="72"
                             class="u-show-img"
                         />
-                        <div v-else class="u-show-fallback">{{ $t("exterior.imageUnavailable") }}</div>
                         <div class="m-show-card__badges">
                             <span v-if="isPendingReview(post)" class="u-show-pending-badge">{{ $t('exteriorPreview.pendingPrivate') }}</span>
                             <span v-else-if="isFeatured(post)" class="u-show-featured-badge">{{ $t('exteriorPreview.feature') }}</span>
@@ -379,7 +377,9 @@
                 />
 
                 <div class="m-detail-comments">
-                    <Comment :key="activePost.ID" :id="String(activePost.ID)" category="post" order="desc" />
+                    <slot name="comments" :post="activePost">
+                        <Comment :key="activePost.ID" :id="String(activePost.ID)" category="post" order="desc" />
+                    </slot>
                 </div>
             </div>
         </el-drawer>
@@ -387,6 +387,7 @@
 </template>
 
 <script>
+import ExteriorCover from "@/components/exterior/ExteriorCover.vue";
 import { Camera, Delete, Edit, Picture, Plus, Star } from "@element-plus/icons-vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import User from "@jx3box/jx3box-common/js/user";
@@ -446,7 +447,7 @@ export default {
     emits: ["featured-images"],
     mixins: [responsivePagination],
     name: "ExteriorShowcase",
-    components: { PvxSectionHeader, Camera, Comment, Delete, Edit, Picture, Plus, Star, PvxSurface, PvxEmptyState },
+    components: { ExteriorCover, PvxSectionHeader, Camera, Comment, Delete, Edit, Picture, Plus, Star, PvxSurface, PvxEmptyState },
     props: {
         appThemeClass: { type: String, default: "" },
         exteriorId: { type: String, required: true },
@@ -904,20 +905,11 @@ export default {
     overflow: hidden;
     background: @pvx-surface-muted;
 
-    .u-show-img {
+    img.u-show-img {
         width: 100%;
         height: 100%;
         object-fit: cover;
         display: block;
-    }
-
-    .u-show-fallback {
-        display: grid;
-        place-items: center;
-        width: 100%;
-        height: 100%;
-        font-size: 12px;
-        color: @pvx-text-muted;
     }
 
     .m-show-card__badges {

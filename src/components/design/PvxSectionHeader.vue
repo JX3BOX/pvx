@@ -3,7 +3,11 @@
         class="c-pvx-section-header flex min-w-0 items-center justify-between gap-4"
         :class="{ 'items-start': description }"
     >
-        <div class="c-pvx-section-header__main flex min-w-0 items-center gap-4">
+        <component
+            :is="titleTo ? 'router-link' : 'div'"
+            :to="titleTo"
+            class="c-pvx-section-header__main flex min-w-0 items-center gap-4"
+        >
             <div
                 v-if="$slots.icon"
                 class="c-pvx-section-header__icon flex size-12 shrink-0 items-center justify-center rounded-2xl bg-slate-900 text-xl text-amber-500 max-md:size-10 max-md:rounded-xl"
@@ -15,7 +19,7 @@
                     :is="level"
                     class="c-pvx-section-header__title m-0 text-2xl font-semibold tracking-tight text-slate-800 max-md:text-lg"
                 >
-                    {{ title }}
+                    {{ title }}<slot name="title-suffix" />
                 </component>
                 <p
                     v-if="description"
@@ -24,7 +28,7 @@
                     {{ description }}
                 </p>
             </div>
-        </div>
+        </component>
         <div v-if="$slots.action" class="c-pvx-section-header__action shrink-0">
             <slot name="action" />
         </div>
@@ -35,6 +39,7 @@
 export default {
     name: "PvxSectionHeader",
     props: {
+        titleTo: { type: [String, Object], default: undefined },
         title: {
             type: String,
             required: true,

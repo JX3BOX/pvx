@@ -1,8 +1,10 @@
 <template>
-    <el-dialog
+    <component
+        :is="drawer ? 'el-drawer' : 'el-dialog'"
+        :header-class="drawer ? 'm-exterior-drawer-header' : undefined"
+        v-bind="drawer ? { size: 'min(520px, 100vw)', direction: 'rtl' } : { width: 'min(520px, 94vw)' }"
         :model-value="true"
         :title="row ? '编辑出售信息' : '发布出售信息'"
-        width="min(520px, 94vw)"
         append-to-body
         :before-close="beforeClose"
         @opened="prefillExterior"
@@ -11,7 +13,9 @@
             <label class="wide"
                 ><span class="required-label">交易外观</span>
                 <MarketExteriorSelect
+                    size="large"
                     :model-value="selectedItem"
+                    :disabled="drawer && !!exteriorKey"
                     placeholder="搜索外观名称、别名或俗称"
                     aria-required="true"
                     aria-label="交易外观"
@@ -20,12 +24,13 @@
             </label>
             <label class="wide"
                 >所在服务器
-                <el-select v-model="form.server" clearable filterable placeholder="不限区服" aria-label="所在服务器">
+                <el-select size="large" v-model="form.server" clearable filterable placeholder="不限区服" aria-label="所在服务器">
                     <el-option v-for="server in servers" :key="server" :value="server" :label="server" />
                 </el-select>
             </label>
             <label
                 ><span class="required-label">出售单价（元）</span><el-input
+                    size="large"
                     v-model="form.price"
                     type="number"
                     min="0.01"
@@ -33,43 +38,45 @@
                     required
                     placeholder="0.00"
             /></label>
-            <label>数量<el-input v-model="form.quantity" type="number" min="1" step="1" placeholder="默认 1" /></label>
+            <label>数量<el-input size="large" v-model="form.quantity" type="number" min="1" step="1" placeholder="默认 1" /></label>
             <p class="wide contact-heading"><span class="required-label">联系方式</span> <small>QQ、微信至少填写一项，将随出售信息公开。</small></p>
-            <label>QQ 号<el-input v-model.trim="form.qq" maxlength="30" placeholder="填写 QQ 号" /></label>
-            <label>微信号<el-input v-model.trim="form.wechat" maxlength="80" placeholder="填写微信号" /></label>
+            <label>QQ 号<el-input size="large" v-model.trim="form.qq" maxlength="30" placeholder="填写 QQ 号" /></label>
+            <label>微信号<el-input size="large" v-model.trim="form.wechat" maxlength="80" placeholder="填写微信号" /></label>
             <label class="wide"
                 >交易备注<el-input
+                    size="large"
                     v-model.trim="form.note"
                     type="textarea"
-                    maxlength="500"
+                    :maxlength="noteLimit"
                     show-word-limit
-                    :rows="2"
+                    :rows="3"
                     placeholder="可填写可联系时段、交付方式等信息"
             /></label>
             <div class="form-actions wide">
-                <el-button :disabled="saving" @click="$emit('close')">取消</el-button>
-                <el-button type="primary" native-type="submit" :loading="saving" :disabled="!valid || saving">{{
+                <el-button size="large" :disabled="saving" @click="$emit('close')">取消</el-button>
+                <el-button size="large" type="primary" native-type="submit" :loading="saving" :disabled="!valid || saving">{{
                     row ? "保存修改" : "发布出售"
                 }}</el-button>
             </div>
         </form>
-    </el-dialog>
+    </component>
 </template>
 
 <script>
-import { ElMessage } from "element-plus";
+import { ElDialog, ElDrawer, ElMessage } from "element-plus";
 import servers from "@jx3box/jx3box-data/data/server/server_std.json";
 import { getTradableItem, saveSale } from "@/service/exterior-market";
 import MarketExteriorSelect from "./MarketExteriorSelect.vue";
 
 export default {
     name: "MarketSaleForm",
-    components: { MarketExteriorSelect },
+    components: { ElDialog, ElDrawer, MarketExteriorSelect },
     props: {
+        drawer: Boolean,
         row: Object,
         exteriorKey: String,
         initialItem: Object,
-        checkLevel: { type: Function, required: true },
+        checkPublishAccess: { type: Function, required: true },
     },
     emits: ["close", "saved"],
     data() {
@@ -77,6 +84,7 @@ export default {
         return {
             servers,
             selectedItem: item,
+            noteLimit: 200,
             form: {
                 exteriorKey: item?.exteriorKey || "",
                 name: item?.name || "",
@@ -102,6 +110,7 @@ export default {
         },
         valid() {
             return Boolean(this.form.exteriorKey && (this.form.qq.trim() || this.form.wechat.trim())) &&
+                this.form.note.length <= this.noteLimit &&
                 this.price > 0 && Number.isFinite(this.price) && Number(this.price.toFixed(2)) === this.price &&
                 Number.isSafeInteger(this.quantity) && this.quantity > 0;
         },
@@ -143,7 +152,7 @@ export default {
             if (this.saving || !this.valid) return;
             this.saving = true;
             try {
-                if (!(await this.checkLevel())) return;
+                if (!(await this.checkPublishAccess())) return;
                 await saveSale({ ...this.form, price: this.price, quantity: this.quantity }, this.row?.id);
                 ElMessage.success(this.row ? "出售信息已更新" : "出售信息已发布");
                 this.$emit("saved");
@@ -157,17 +166,41 @@ export default {
 };
 </script>
 
-<style scoped>
+<style scoped lang="less">
+@import (reference) "~@/assets/css/design-system/_tokens.less";
+
 .sale-form {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 16px 12px;
+    gap: 18px 12px;
+    --el-border-radius-base: @pvx-space-2;
+    --el-fill-color-blank: @pvx-surface-muted;
+    --el-border-color: @pvx-border;
+    --el-border-color-hover: @pvx-border-focus;
+    --el-color-primary: @pvx-primary;
+
+    :deep(.el-input__wrapper),
+    :deep(.el-select__wrapper),
+    :deep(.el-textarea__inner) {
+        border-radius: @pvx-space-2;
+        font-size: 14px;
+    }
+    :deep(.el-textarea__inner) {
+        padding: 10px 14px 22px;
+    }
+    :deep(.el-input__count) {
+        background: transparent;
+    }
+    :deep(.el-button) {
+        border-radius: @pvx-space-2;
+    }
 }
 .sale-form label {
     display: grid;
-    gap: 6px;
-    font-size: 13px;
-    font-weight: 600;
+    min-width: 0;
+    gap: 8px;
+    font-size: 14px;
+    font-weight: 400;
     color: #334155;
 }
 .wide {
@@ -180,7 +213,9 @@ export default {
 }
 .contact-heading {
     margin: 0;
-    font-weight: 600;
+    font-size: 14px;
+    font-weight: 500;
+    color: #334155;
 }
 .contact-heading small {
     display: block;

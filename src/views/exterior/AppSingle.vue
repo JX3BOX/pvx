@@ -50,6 +50,7 @@
             :key="detail.key"
             v-model:more-visible="moreVisible"
             :item="detail"
+            :is-pro="isPro"
             :preview-mode="previewMode"
             :app-theme-class="appThemeClass"
             @update:preview-mode="setPreviewMode"

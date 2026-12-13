@@ -9,11 +9,9 @@
             <PvxActionButton v-if="showFavorites" variant="light" aria-haspopup="dialog" @click="$emit('open-favorites')">
                 <Star class="size-4" aria-hidden="true" />{{ $t("exterior.star.favorites") }}
             </PvxActionButton>
-            <router-link v-if="showWarehouse" v-slot="{ href }" :to="{ name: 'exterior-house' }" custom>
-                <PvxActionButton variant="light" :href="href" target="_blank" rel="noopener">
-                    <Box class="size-4" aria-hidden="true" />{{ $t("exterior.warehouse.title") }}
-                </PvxActionButton>
-            </router-link>
+            <PvxActionButton v-if="showWarehouse" variant="light" aria-haspopup="dialog" @click="$emit('open-warehouse')">
+                <Box class="size-4" aria-hidden="true" />{{ $t("exterior.warehouse.title") }}
+            </PvxActionButton>
         </div>
     </PvxSurface>
 </template>
@@ -25,7 +23,7 @@ import PvxSurface from "@/components/design/PvxSurface.vue";
 
 export default {
     components: { ArrowLeft, Box, Star, PvxActionButton, PvxSurface },
-    emits: ["open-favorites"],
+    emits: ["open-favorites", "open-warehouse"],
     props: {
         to: { type: Object, required: true },
         backLabel: { type: String, default: "" },
@@ -79,6 +77,14 @@ export default {
     &__actions > a, &__actions > button {
         min-width: 96px;
         padding-inline: @pvx-space-3;
+        color: @pvx-primary;
+        border-color: @pvx-border-focus;
+        background: @pvx-primary-soft;
+        &:hover, &:focus-visible {
+            color: @pvx-text-inverse;
+            border-color: @pvx-primary;
+            background: @pvx-primary;
+        }
         border-radius: @pvx-radius-control;
     }
 }

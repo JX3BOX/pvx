@@ -1,9 +1,9 @@
 <template>
     <div class="m-ext-house-page">
-        <ExteriorBackNav :to="{ name: 'exterior-list' }" />
+        <ExteriorBackNav v-if="!embedded" :to="{ name: 'exterior-list' }" />
         <PvxSurface tag="header" padding="medium" class="m-house-header">
             <div class="m-house-title">
-                <h1>{{ $t("exterior.warehouse.title") }}</h1>
+                <h1 v-if="!embedded">{{ $t("exterior.warehouse.title") }}</h1>
                 <p>{{ $t("exterior.warehouse.subtitle") }}</p>
             </div>
 
@@ -197,10 +197,10 @@
                                 <router-link
                                     v-if="row.exterior"
                                     :to="{ name: 'exterior-list', query: { id: row.exterior.key } }"
+                                    @click="$emit('select')"
                                     class="u-cover-link"
                                 >
-                                    <img v-if="itemCover(row)" :src="itemCover(row)" alt="" class="u-cover-img" />
-                                    <span v-else class="u-cover-fallback">{{ $t('exterior.imageUnavailable') }}</span>
+                                    <ExteriorCover :src="itemCover(row)" :size="44" class="u-cover-img" />
                                 </router-link>
                                 <div v-else class="u-cover-link">
                                     <span class="u-cover-fallback">{{ $t('exteriorHouse.unlisted') }}</span>
@@ -211,6 +211,7 @@
                                         <router-link
                                             v-if="row.exterior"
                                             :to="{ name: 'exterior-list', query: { id: row.exterior.key } }"
+                                            @click="$emit('select')"
                                             class="u-item-name"
                                         >
                                             {{ row.exterior.name }}
@@ -259,20 +260,26 @@
                                     >
                                         {{ $t('exteriorHouse.sell') }}
                                     </el-button>
-                                    <el-button
-                                        v-if="row.exterior"
-                                        size="small"
-                                        plain
-                                        round
-                                        @click="tryOnItem(row)"
-                                    >
-                                        {{ $t('exteriorHouse.tryOn') }}
-                                    </el-button>
                                     <el-button size="small" plain round @click="toggleItemPin(row)">
                                         {{ row.pinned ? $t('exterior.star.unpin') : $t('exterior.star.pin') }}
                                     </el-button>
-                                    <el-button size="small" plain round @click="openEditDialog(row)">{{ $t('exterior.warehouse.edit') }}</el-button>
-                                    <el-button size="small" type="danger" plain round @click="removeItem(row)">{{ $t('exteriorHouse.delete') }}</el-button>
+                                    <el-dropdown trigger="click" placement="bottom-end">
+                                        <el-button size="small" plain round :aria-label="$t('exterior.more')">
+                                            <el-icon><MoreFilled /></el-icon>
+                                        </el-button>
+                                        <template #dropdown>
+                                            <el-dropdown-menu>
+                                                <el-dropdown-item @click="openEditDialog(row)">
+                                                    <el-icon><Edit /></el-icon>{{ $t("exterior.warehouse.edit") }}
+                                                </el-dropdown-item>
+                                                <el-dropdown-item divided @click="removeItem(row)">
+                                                    <span class="inline-flex items-center text-red-500">
+                                                        <el-icon><Delete /></el-icon>{{ $t("exteriorHouse.delete") }}
+                                                    </span>
+                                                </el-dropdown-item>
+                                            </el-dropdown-menu>
+                                        </template>
+                                    </el-dropdown>
                                 </div>
                             </article>
                         </div>
@@ -302,8 +309,9 @@
                             <el-table-column :label="$t('exteriorHouse.appearance')" min-width="220">
                                 <template #default="{ row }">
                                     <div class="flex items-center gap-2.5">
-                                        <img
-                                            v-if="itemCover(row)"
+                                        <ExteriorCover
+                                            v-if="row.exterior"
+                                            icon-only
                                             :src="itemCover(row)"
                                             alt=""
                                             class="size-10 shrink-0 rounded-lg border border-slate-100 object-cover object-top"
@@ -312,6 +320,7 @@
                                             <router-link
                                                 v-if="row.exterior"
                                                 :to="{ name: 'exterior-list', query: { id: row.exterior.key } }"
+                                                @click="$emit('select')"
                                                 class="font-medium text-slate-800 hover:text-indigo-600"
                                             >
                                                 {{ row.exterior.name }}
@@ -391,7 +400,7 @@
         >
             <template v-if="sellingItem">
                 <div class="m-sell-header">
-                    <img v-if="itemCover(sellingItem)" :src="itemCover(sellingItem)" alt="" />
+                    <ExteriorCover v-if="sellingItem.exterior" :src="itemCover(sellingItem)" icon-only />
                     <div class="min-w-0 flex-1">
                         <div class="u-sell-name truncate text-base font-bold text-slate-800">
                             {{ sellingItem.exterior?.name || sellingItem.exterior_key }}
@@ -541,7 +550,8 @@
 </template>
 
 <script>
-import { FolderOpened, Plus, Search } from "@element-plus/icons-vue";
+import ExteriorCover from "@/components/exterior/ExteriorCover.vue";
+import { Delete, Edit, FolderOpened, MoreFilled, Plus, Search } from "@element-plus/icons-vue";
 import ExteriorBackNav from "@/components/exterior/ExteriorBackNav.vue";
 import ExteriorWarehouseEntryDialog from "@/components/exterior/ExteriorWarehouseEntryDialog.vue";
 import PvxEmptyState from "@/components/design/PvxEmptyState.vue";
@@ -550,7 +560,9 @@ import pageOptions from "./shared/house-options";
 
 export default {
     name: "ExteriorHouse",
-    components: { ExteriorBackNav, ExteriorWarehouseEntryDialog, FolderOpened, Plus, PvxEmptyState, PvxSurface, Search },
+    props: { embedded: Boolean },
+    emits: ["select"],
+    components: { ExteriorCover, ExteriorBackNav, ExteriorWarehouseEntryDialog, Delete, Edit, FolderOpened, MoreFilled, Plus, PvxEmptyState, PvxSurface, Search },
     mixins: [pageOptions],
 };
 </script>

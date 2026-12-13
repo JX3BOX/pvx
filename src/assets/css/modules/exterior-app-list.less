@@ -135,10 +135,12 @@
         border-radius: calc(@unit * .66);
     }
     .m-ext-card__img { padding: 3px; }
-    .m-ext-card__fallback { gap: 4px; text-align: center; }
-    .m-ext-card__fallback-medallion { width: 44%; height: auto; aspect-ratio: 1; }
-    .m-ext-card__fallback-icon { width: 76%; height: auto; }
-    .m-ext-card__fallback-hint, .m-ext-card__fallback-text { padding: 2px 4px; font-size: 10px; }
+    .m-ext-card__fallback {
+        gap: 4px;
+        text-align: center;
+        line-height: 1.2;
+        > img { max-width: 44%; }
+    }
     .m-ext-card__body {
         gap: calc(@unit * .36);
         min-width: 0;

@@ -1,96 +1,84 @@
 <template>
-    <div class="market-page">
-        <PvxSurface class="market-head" padding="medium">
-            <PvxSectionHeader
-                class="market-heading"
-                title="外观黑市"
-                level="h1"
-                description="查找魔盒玩家发布的外观卖单，查看同款报价。"
-            >
-                <template #icon><Goods /></template>
-                <template #action>
-                    <el-select
-                        v-model="server"
-                        class="market-server market-select"
-                        :placeholder="$t('pages.pvg.price.ui.serverPlaceholder')"
-                        aria-label="筛选服务器"
-                        clearable
-                        filterable
-                        @change="firstPage"
-                    >
-                        <el-option v-for="name in servers" :key="name" :label="name" :value="name" />
-                    </el-select>
-                </template>
-            </PvxSectionHeader>
-        </PvxSurface>
-
-        <PvxToolbar class="market-toolbar">
-            <nav class="tabs" aria-label="出售范围">
+    <div class="m-ext-list-page market-page">
+        <PvxSurface class="m-ext-toolbar market-toolbar" padding="none" radius="medium">
+            <nav class="m-ext-domains" aria-label="出售范围">
                 <button
                     v-for="tab in tabs"
                     :key="tab.label"
                     type="button"
-                    :class="{ selected: mine === tab.mine }"
+                    class="u-domain-tab"
+                    :class="{ 'is-active': mine === tab.mine }"
                     :aria-pressed="mine === tab.mine"
                     @click="switchScope(tab.mine)"
                 >
                     {{ tab.label }}
                 </button>
             </nav>
-            <div class="market-filters">
-                <div class="market-exterior-filter">
-                    <MarketExteriorSelect
-                        :model-value="selectedExterior"
-                        class="market-exterior-select market-select"
-                        aria-label="选择外观"
-                        show-ranking
-                        clearable
-                        remote-show-suffix
-                        :popper-style="{ width: 'min(480px, calc(100vw - 32px))' }"
-                        @update:model-value="selectExterior"
-                    />
-                    <el-button
-                        class="market-exterior-append"
-                        :icon="TrendCharts"
-                        :disabled="!selectedExterior"
-                        @click="openComparison()"
-                    >
-                        比价
-                    </el-button>
-                </div>
-                <div class="query" role="search">
-                    <el-input
-                        v-model.trim="draftKeyword"
-                        clearable
-                        placeholder="搜索卖单名称、卖家或备注"
-                        aria-label="搜索出售列表"
-                        maxlength="80"
-                        @input="scheduleSearch"
-                        @clear="applyFilters"
-                    >
-                        <template #prefix><el-icon class="el-input__icon" aria-hidden="true"><Search /></el-icon></template>
-                    </el-input>
-                </div>
+            <el-select
+                v-model="server"
+                class="market-select"
+                :placeholder="$t('pages.pvg.price.ui.server')"
+                aria-label="筛选服务器"
+                clearable
+                filterable
+                @change="firstPage"
+            >
+                <el-option v-for="name in servers" :key="name" :label="name" :value="name" />
+            </el-select>
+            <div class="market-exterior-filter">
+                <MarketExteriorSelect
+                    :model-value="selectedExterior"
+                    class="market-select"
+                    aria-label="选择外观"
+                    show-ranking
+                    clearable
+                    remote-show-suffix
+                    :popper-style="{ width: 'min(480px, calc(100vw - 32px))' }"
+                    @update:model-value="selectExterior"
+                />
+                <el-button
+                    class="market-exterior-append"
+                    :icon="TrendCharts"
+                    :disabled="!selectedExterior"
+                    @click="openComparison()"
+                >
+                    比价
+                </el-button>
             </div>
-        </PvxToolbar>
+            <div class="m-ext-search-box" role="search">
+                <el-input
+                    v-model.trim="draftKeyword"
+                    clearable
+                    placeholder="搜索卖单名称、卖家或备注"
+                    aria-label="搜索出售列表"
+                    maxlength="80"
+                    @input="scheduleSearch"
+                    @clear="applyFilters"
+                >
+                    <template #prefix><el-icon><Search /></el-icon></template>
+                </el-input>
+            </div>
+        </PvxSurface>
 
-        <PvxSurface class="market-results" padding="medium" aria-label="出售列表" :aria-busy="loading">
+        <PvxSurface class="m-ext-gallery-panel market-results" padding="medium" aria-label="出售列表" :aria-busy="loading">
             <div class="results-head">
-                <h2>
-                    {{ mine ? "我的发布" : "出售列表" }} <small v-if="!loading && !error">{{ total }} 条</small>
-                </h2>
-                <el-tag v-if="saleId" closable @close="clearSale">指定发布 #{{ saleId }}</el-tag>
-                <div class="results-actions">
-                    <el-button :icon="Lock" @click="openRisk()">交易避雷</el-button>
-                    <el-button v-if="canPublish" type="primary" :icon="Plus" @click="openForm()">
+                <PvxSectionHeader level="h1" :title="mine ? '我的发布' : $t('pages.index.ui.menus.market')">
+                    <template v-if="!loading && !error" #action>
+                        <span class="u-count-pill">共 {{ total.toLocaleString($i18n.locale) }} 条</span>
+                    </template>
+                </PvxSectionHeader>
+                <el-tag v-if="saleId" class="sale-filter" round closable @close="clearSale">指定发布 #{{ saleId }}</el-tag>
+                <div class="m-ext-action-buttons">
+                    <el-button plain round :icon="Lock" @click="openRisk()">交易避雷</el-button>
+                    <el-button :loading="checking" type="primary" round :icon="Plus" @click="openForm()">
                         发布出售
                     </el-button>
                 </div>
             </div>
-            <div v-if="loading" class="state" role="status">正在查询出售信息…</div>
-            <div v-else-if="error" class="state" role="alert">
-                {{ error }} <el-button @click="load">重新加载</el-button>
-            </div>
+            <PvxEmptyState v-if="loading" title="正在查询出售信息…" role="status" />
+            <PvxEmptyState v-else-if="error" :title="error" role="alert" illustrated>
+                <template #action><el-button round @click="load">重新加载</el-button></template>
+            </PvxEmptyState>
             <PvxEmptyState
                 v-else-if="!rows.length"
                 :title="mine ? '暂无符合条件的发布' : '暂无符合条件的出售信息'"
@@ -122,47 +110,7 @@
             />
         </PvxSurface>
 
-        <PvxSurface padding="small" radius="medium" class="disclaimer">
-            <h2>免责声明</h2>
-            <div v-if="disclaimer" class="disclaimer-content" v-html="disclaimer"></div>
-            <p v-else class="disclaimer-content" role="status">
-                {{ disclaimer === null ? "正在加载免责声明…" : "免责声明暂不可用" }}
-            </p>
-        </PvxSurface>
-
-        <el-dialog
-            v-if="contact"
-            :model-value="true"
-            title="联系卖家"
-            class="m-market-contact-dialog"
-            width="min(480px, calc(100vw - 32px))"
-            append-to-body
-            @close="contact = null"
-        >
-            <template #header="{ titleId, titleClass }">
-                <h2 :id="titleId" :class="[titleClass, 'contact-title']">
-                    <span class="contact-title-icon"><el-icon aria-hidden="true"><ChatDotRound /></el-icon></span>
-                    联系卖家
-                </h2>
-            </template>
-            <div class="contact-item">
-                <img v-if="contact.image" :src="contact.image" alt="" />
-                <div>
-                    <p class="contact-name">{{ contact.name }}</p>
-                    <p class="contact-author">卖家 · {{ contact.author || "匿名" }}</p>
-                </div>
-            </div>
-            <div v-for="entry in contactEntries" :key="entry.type" class="contact-row">
-                <div class="contact-info">
-                    <span class="contact-label">{{ entry.label }}</span>
-                    <strong class="contact-account">{{ entry.account }}</strong>
-                </div>
-                <div class="contact-actions">
-                    <el-button :icon="CopyDocument" @click="copy(entry.account)">复制</el-button>
-                    <el-button type="primary" plain :icon="Lock" @click="openRisk(entry.type, entry.account)">查风险</el-button>
-                </div>
-            </div>
-        </el-dialog>
+        <MarketContact v-if="contact" :key="contact.id" :contact="contact" @close="contact = null" />
         <MarketCompare
             v-if="comparisonItem"
             :initial-item="comparisonItem"
@@ -174,7 +122,7 @@
             :row="editing"
             :exterior-key="formExteriorKey"
             :initial-item="initialItem"
-            :check-level="checkLevel"
+            :check-publish-access="checkPublishAccess"
             @close="showForm = false"
             @saved="afterSave"
         />
@@ -185,24 +133,18 @@
 import { defineAsyncComponent, markRaw } from "vue";
 import User from "@jx3box/jx3box-common/js/user";
 import serverNames from "@jx3box/jx3box-data/data/server/server_std.json";
-import { ChatDotRound, CopyDocument, Goods, Lock, Plus, Search, TrendCharts } from "@element-plus/icons-vue";
+import { Lock, Plus, Search, TrendCharts } from "@element-plus/icons-vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import PvxSurface from "@/components/design/PvxSurface.vue";
 import PvxEmptyState from "@/components/design/PvxEmptyState.vue";
 import PvxSectionHeader from "@/components/design/PvxSectionHeader.vue";
-import PvxToolbar from "@/components/design/PvxToolbar.vue";
 import MarketExteriorSelect from "@/components/exterior/market/MarketExteriorSelect.vue";
 import MarketListing from "@/components/exterior/market/MarketListing.vue";
+import MarketContact from "@/components/exterior/market/MarketContact.vue";
 import MarketRisk from "@/components/exterior/market/MarketRisk.vue";
 import MarketSaleForm from "@/components/exterior/market/MarketSaleForm.vue";
-import { sanitizeBasicHtml } from "@/utils/sanitize-html";
-import { getCurrentAuthSessionKey } from "@/service/exterior";
-import {
-    searchMarket,
-    getPublishLevel,
-    changeSaleStatus,
-    getMarketDisclaimer,
-} from "@/service/exterior-market";
+import publishAccess from "@/components/exterior/market/publish-access";
+import { searchMarket, changeSaleStatus } from "@/service/exterior-market";
 
 const MarketCompare = defineAsyncComponent(() => import("@/components/exterior/market/MarketCompare.vue"));
 
@@ -212,8 +154,9 @@ function message(error, fallback) {
 
 export default {
     name: "ExteriorMarket",
+    mixins: [publishAccess],
     components: {
-        ChatDotRound, Goods, Search, PvxEmptyState, PvxSurface, PvxSectionHeader, PvxToolbar,
+        MarketContact, Search, PvxEmptyState, PvxSurface, PvxSectionHeader,
         MarketExteriorSelect, MarketListing, MarketRisk, MarketSaleForm, MarketCompare,
     },
     data() {
@@ -226,9 +169,8 @@ export default {
         return {
             TrendCharts: markRaw(TrendCharts),
             comparisonItem: null,
-            CopyDocument,
-            Lock,
-            Plus,
+            Lock: markRaw(Lock),
+            Plus: markRaw(Plus),
             servers: [...new Set(serverNames)],
             server: view?.server || "",
             tabs: [
@@ -253,13 +195,8 @@ export default {
             editing: null,
             formExteriorKey: "",
             preparedExterior: prefilled ? item : null,
-            publishLevel: 0,
-            publishSession: null,
-            publishLevelRequest: null,
-            publishLevelError: null,
             checking: false,
             changing: "",
-            disclaimer: null,
         };
     },
     computed: {
@@ -271,9 +208,6 @@ export default {
             const query = { ...this.$route.query };
             delete query.publish;
             return { query, view: this.marketView };
-        },
-        canPublish() {
-            return this.publishLevel >= 4;
         },
         initialItem() {
             const item = this.preparedExterior;
@@ -291,12 +225,6 @@ export default {
         saleId() {
             return String(this.$route.query.sale || "");
         },
-        contactEntries() {
-            return [
-                { type: "qq", label: "QQ", account: this.contact?.qq },
-                { type: "wechat", label: "微信", account: this.contact?.wechat },
-            ].filter((entry) => entry.account);
-        },
     },
     watch: {
         "$route.query": {
@@ -307,12 +235,6 @@ export default {
                 if (query.publish === "1" && previous?.publish !== "1") this.openRouteForm();
             },
         },
-    },
-    async created() {
-        this.loadPublishLevel();
-        this.disclaimer = await getMarketDisclaimer()
-            .then(sanitizeBasicHtml)
-            .catch(() => "");
     },
     beforeUnmount() {
         clearTimeout(this.searchTimer);
@@ -420,44 +342,11 @@ export default {
             this.contact = null;
             this.risk = { type, account: String(account) };
         },
-        async copy(account) {
-            try {
-                await navigator.clipboard.writeText(String(account));
-                ElMessage.success("联系方式已复制");
-            } catch {
-                ElMessage.warning("请选中账号并手动复制");
-            }
-        },
-        loadPublishLevel() {
-            if (!this.publishLevelRequest) {
-                this.publishSession = getCurrentAuthSessionKey();
-                this.publishLevelRequest = getPublishLevel()
-                    .then((level) => {
-                        if (getCurrentAuthSessionKey() === this.publishSession) this.publishLevel = level;
-                    })
-                    .catch((error) => {
-                        this.publishLevelError = error;
-                    });
-            }
-            return this.publishLevelRequest;
-        },
-        async checkLevel() {
-            const session = getCurrentAuthSessionKey();
-            if (session === null) {
-                User.toLogin();
-                return false;
-            }
-            await this.loadPublishLevel();
-            if (this.publishLevelError) throw this.publishLevelError;
-            if (this.canPublish && getCurrentAuthSessionKey() === this.publishSession) return true;
-            ElMessage.warning("发布出售需要魔盒账号达到 Lv.4");
-            return false;
-        },
         async openForm(row = null) {
             if (this.checking) return;
             this.checking = true;
             try {
-                if (!(await this.checkLevel())) return;
+                if (!(await this.checkPublishAccess())) return;
                 this.editing = row;
                 this.formExteriorKey = row ? "" : this.itemKey;
                 this.showForm = true;
@@ -502,118 +391,64 @@ export default {
 };
 </script>
 
+<style lang="less" src="./shared/list.less"></style>
 <style lang="less" scoped>
-@import (reference) "~@/assets/css/design-system/_mixins.less";
-@import (reference) "~@jx3box/jx3box-common/css/var.less";
-.market-page {
-    display: grid;
-    gap: @pvx-space-4;
-    max-width: @pvx-content-max-width;
-    margin: 0 auto;
-    color: @pvx-text-regular;
-    min-width: 0;
-}
-.market-head {
-    overflow: hidden;
-    background: radial-gradient(circle at 92% 8%, fade(@pvx-primary, 10%), transparent 26%), @pvx-surface;
-}
-.market-heading :deep(.c-pvx-section-header__icon) {
-    width: 44px;
-    height: 44px;
-    border: 1px solid fade(@pvx-accent-yellow, 30%);
-    border-radius: 14px;
-    background: linear-gradient(145deg, @pvx-surface-dark, #1e293b);
+@import (reference) "~@/assets/css/design-system/_tokens.less";
 
-    svg {
-        width: 24px;
-        height: 24px;
+.market-toolbar {
+    display: grid;
+    grid-template-columns: auto clamp(156px, 14vw, 224px) clamp(280px, 23vw, 384px) minmax(0, 1fr);
+    align-items: center;
+    gap: @pvx-space-2;
+
+    @media (max-width: @ipad-y) {
+        grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+
+        .u-domain-tab {
+            flex: 1;
+        }
     }
-}
-.market-server {
-    width: 220px;
+
+    @media (max-width: @phone) {
+        grid-template-columns: minmax(134px, 1fr) minmax(0, 1fr);
+        padding-block: @pvx-space-2;
+        gap: @pvx-space-1;
+
+        .m-ext-domains {
+            gap: 6px;
+        }
+
+        .u-domain-tab {
+            min-width: 0;
+            padding: 0;
+            font-size: 13px;
+        }
+
+        .market-exterior-filter,
+        .m-ext-search-box {
+            grid-column: 1 / -1;
+        }
+    }
 }
 
 .market-select {
+    min-width: 0;
+
     :deep(.el-select__wrapper) {
-        min-height: 42px;
-        border: 1px solid @pvx-border;
+        min-height: 40px;
         border-radius: @pvx-space-2;
         background: @pvx-surface-muted;
-        box-shadow: none;
+        box-shadow: 0 0 0 1px @pvx-border inset;
     }
 
+    :deep(.el-select__wrapper.is-hovering),
     :deep(.el-select__wrapper.is-focused) {
-        border-color: @pvx-border-focus;
-        box-shadow: @pvx-shadow-focus;
-    }
-
-    :deep(.el-select__selected-item) {
-        color: @pvx-text-regular;
-        font-size: 14px;
-        font-weight: 600;
+        box-shadow: 0 0 0 1px @pvx-border-focus inset;
     }
 }
-.market-toolbar {
-    box-sizing: border-box;
-    min-height: 68px;
-    padding: @pvx-space-2 @pvx-space-3;
-    border-color: @pvx-border;
-    border-radius: @pvx-radius-control;
-    box-shadow: @pvx-shadow-sm;
-}
-.tabs {
-    display: flex;
-    flex: none;
-    flex-wrap: wrap;
-    gap: @pvx-space-1;
-}
-.tabs button {
-    display: inline-flex;
-    min-width: 92px;
-    height: 40px;
-    align-items: center;
-    justify-content: center;
-    padding: 0 @pvx-space-3;
-    border: 1px solid transparent;
-    border-radius: @pvx-radius-pill;
-    color: @pvx-text-secondary;
-    background: @pvx-surface-muted;
-    font-size: 14px;
-    font-weight: 600;
-    line-height: 1;
-    cursor: pointer;
-    transition:
-        color @pvx-duration-fast @pvx-ease-standard,
-        background-color @pvx-duration-fast @pvx-ease-standard,
-        box-shadow @pvx-duration-fast @pvx-ease-standard;
 
-    .pvx-focus-ring();
-}
-@media (hover: hover) and (pointer: fine) {
-    .tabs button:not(.selected):hover {
-        color: @pvx-primary;
-    }
-}
-.tabs .selected {
-    color: @pvx-surface;
-    background: @pvx-primary;
-    box-shadow: 0 6px 16px fade(@pvx-primary, 20%);
-
-    .pvx-focus-ring();
-}
-.market-filters {
-    display: grid;
-    grid-template-columns: minmax(0, 236px) minmax(0, 1fr);
-    flex: 1 1 480px;
-    gap: @pvx-space-2;
-    min-width: 0;
-}
 .market-exterior-filter {
     display: flex;
-    min-width: 0;
-}
-.market-exterior-select {
-    flex: 1;
     min-width: 0;
 
     :deep(.el-select__wrapper) {
@@ -621,232 +456,59 @@ export default {
         border-end-end-radius: 0;
     }
 }
-.query {
-    min-width: 0;
-}
+
 .market-exterior-append {
-    flex: none;
-    height: 42px;
-    padding-inline: @pvx-space-3;
+    height: 40px;
     border-color: @pvx-border;
     border-inline-start: 0;
-    border-radius: 0;
-    border-start-end-radius: @pvx-space-2;
-    border-end-end-radius: @pvx-space-2;
-    font-weight: 600;
+    border-radius: 0 @pvx-space-2 @pvx-space-2 0;
 
-    &:not(:disabled) {
+    &:enabled {
         color: @pvx-primary;
+    }
+}
 
-        &:hover {
-            background: @pvx-primary-soft;
-        }
-    }
-}
-.query > .el-input {
-    --el-input-height: 40px;
-    --el-input-border-radius: @pvx-space-2;
-    --el-input-bg-color: @pvx-surface-muted;
-    --el-input-border-color: @pvx-border-light;
-    --el-input-focus-border-color: @pvx-border-focus;
-}
-.query :deep(.el-input__icon) {
-    display: inline-flex;
-    align-items: center;
-    color: @pvx-text-muted;
-}
-@media (max-width: @ipad-y) {
-    .tabs {
-        width: 100%;
-    }
-    .tabs button {
-        flex: 1;
-        min-width: 0;
-    }
-    .market-filters {
-        flex-basis: 100%;
-    }
-}
 .market-results {
-    min-width: 0;
+    min-height: 0;
 }
+
 .results-head {
     display: flex;
     align-items: center;
-    gap: 10px;
     flex-wrap: wrap;
-    margin-bottom: 12px;
-}
-.results-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: @pvx-space-1;
-    max-width: 100%;
-    margin-inline-start: auto;
+    gap: @pvx-space-2;
 
-    .el-button + .el-button {
-        margin-inline-start: 0;
+    .m-ext-action-buttons {
+        margin-inline-start: auto;
+
+        .el-button {
+            margin: 0;
+        }
+    }
+
+    @media (max-width: 500px) {
+        gap: @pvx-space-1;
+
+        .sale-filter {
+            order: 1;
+        }
+
+        .el-button {
+            padding-inline: @pvx-space-1;
+            font-size: 13px;
+        }
     }
 }
-.results-head h2,
-.disclaimer h2 {
-    margin: 0;
-    color: @pvx-text-primary;
-    font-size: 18px;
-}
-.results-head small {
-    font-size: 12px;
-    color: @pvx-text-secondary;
-    font-weight: 500;
-    margin-left: 5px;
-}
+
 .cards {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 350px), 1fr));
-    gap: 14px;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr));
+    gap: @pvx-space-3;
 }
-.state {
-    background: @pvx-surface;
-    border: 1px dashed @pvx-border;
-    border-radius: @pvx-radius-control;
-    min-height: 140px;
-    padding: 20px;
-    display: grid;
-    gap: 8px;
-    justify-items: center;
-    align-content: center;
-    color: @pvx-text-secondary;
-}
+
 .el-pagination {
     justify-content: center;
-    margin-top: 20px;
-}
-.disclaimer h2 {
-    font-size: 14px;
-}
-.disclaimer-content {
-    margin: 6px 0 0;
-    white-space: pre-line;
-    overflow-wrap: anywhere;
-    line-height: 1.65;
-    font-size: 13px;
-    color: @pvx-text-secondary;
-}
-:global(.m-market-contact-dialog.el-dialog) {
-    --el-dialog-border-radius: @pvx-radius-card;
-    --el-dialog-padding-primary: 22px;
-    --el-color-primary: @pvx-primary;
-    --el-color-primary-light-9: @pvx-primary-soft;
-}
-
-.contact-title {
-    display: flex;
-    align-items: center;
-    gap: @pvx-space-2;
-    margin: 0;
-    padding-inline-end: 28px;
-    color: @pvx-text-primary;
-    font-weight: 650;
-}
-.contact-title-icon {
-    display: grid;
-    flex: none;
-    place-items: center;
-    width: 38px;
-    height: 38px;
-    border-radius: @pvx-radius-small;
-    background: @pvx-primary-soft;
-    color: @pvx-primary;
-}
-.contact-item {
-    display: flex;
-    align-items: center;
-    gap: @pvx-space-2;
-    padding-bottom: @pvx-space-3;
-    overflow-wrap: anywhere;
-
-    img {
-        flex: none;
-        width: 48px;
-        height: 48px;
-        border-radius: @pvx-radius-small;
-        background: @pvx-surface-muted;
-        object-fit: contain;
-    }
-}
-.contact-name {
-    margin: 0;
-    color: @pvx-text-primary;
-    font-size: 16px;
-    font-weight: 650;
-}
-.contact-author {
-    margin: 4px 0 0;
-    color: @pvx-text-secondary;
-    font-size: 13px;
-}
-.contact-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: @pvx-space-2;
-    margin-bottom: @pvx-space-1;
-    padding: @pvx-space-2;
-    border: 1px solid @pvx-border;
-    border-radius: @pvx-radius-control;
-    background: @pvx-surface-muted;
-
-    &:last-child {
-        margin-bottom: 0;
-    }
-}
-.contact-info {
-    display: grid;
-    flex: 1 1 160px;
-    min-width: 0;
-    gap: 4px;
-}
-.contact-label {
-    color: @pvx-text-secondary;
-    font-size: 12px;
-}
-.contact-account {
-    color: @pvx-text-primary;
-    font: 600 14px/1.45 ui-monospace, monospace;
-    overflow-wrap: anywhere;
-}
-.contact-actions {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: @pvx-space-1;
-    margin-inline-start: auto;
-
-    .el-button + .el-button {
-        margin-inline-start: 0;
-    }
-}
-@media (max-width: @phone) {
-    .market-filters {
-        grid-template-columns: minmax(0, 1fr);
-    }
-    .market-heading {
-        flex-wrap: wrap;
-    }
-    .market-heading :deep(.c-pvx-section-header__action),
-    .market-server {
-        width: 100%;
-    }
-    .market-toolbar {
-        padding: @pvx-space-2;
-    }
-    .tabs {
-        gap: 6px;
-    }
-    .tabs button {
-        height: 38px;
-        padding: 0 @pvx-space-1;
-        font-size: 13px;
-    }
+    padding-top: @pvx-space-4;
+    border-top: 1px solid @pvx-border-light;
 }
 </style>

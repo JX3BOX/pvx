@@ -1,3 +1,4 @@
+import User from "@jx3box/jx3box-common/js/user";
 import { getExteriorsDetail } from "@/service/exterior";
 
 export default {
@@ -7,7 +8,8 @@ export default {
             favoritesVisible: false,
             moreVisible: false,
             detail: null,
-            previewMode: "image",
+            isPro: false,
+            requestedMode: "image",
             detailError: "",
             detailLoading: true,
             detailRequest: 0,
@@ -15,6 +17,9 @@ export default {
         };
     },
     computed: {
+        previewMode() {
+            return this.isPro ? this.requestedMode : "image";
+        },
         backLabel() {
             return this.$t(this.$route.query.from === "market" ? "exterior.backToMarket" : "exterior.backToList");
         },
@@ -37,14 +42,17 @@ export default {
     watch: {
         detailId: { immediate: true, handler: "loadDetail" },
     },
+    async created() {
+        if (User.isLogin()) this.isPro = await User.isPRO().catch(() => false);
+    },
     beforeUnmount() {
         this.detailRequest++;
         this.controller?.abort();
     },
     methods: {
         setPreviewMode(mode) {
-            if (this.previewMode === mode) return;
-            this.previewMode = mode;
+            if ((mode === "model" && !this.isPro) || this.requestedMode === mode) return;
+            this.requestedMode = mode;
             this.$router.options.history.replace(this.$route.fullPath, {
                 exteriorModelPreviewKey: mode === "model" ? this.detail.key : null,
             });
@@ -63,7 +71,7 @@ export default {
                 if (request !== this.detailRequest || controller.signal.aborted) return;
                 if (item) {
                     const { exteriorModelPreviewKey } = this.$router.options.history.state;
-                    this.previewMode = exteriorModelPreviewKey === item.key ? "model" : "image";
+                    this.requestedMode = exteriorModelPreviewKey === item.key ? "model" : "image";
                     this.detail = item;
                     if (item.name) document.title = `${item.name} - ${this.$t("pages.index.ui.menus.exterior")}`;
                 } else {

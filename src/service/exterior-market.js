@@ -18,6 +18,7 @@ function saleRow(post) {
     return {
         id: post.ID, exteriorKey: post.meta_1, name: post.post_title,
         image: post.post_banner, updated: post.post_modified, author: post.author_info?.display_name || post.author,
+        avatar: post.author_info?.user_avatar,
         category: meta.category, server: meta.server, quantity: meta.quantity, price: meta.price,
         qq: meta.qq, wechat: meta.wechat, note: meta.note, verified: false,
         status: String(post.visible) === "1" || post.post_status !== "publish" ? "hidden" : post.post_subtype,

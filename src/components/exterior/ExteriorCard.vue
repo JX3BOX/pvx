@@ -20,27 +20,11 @@
                     <div class="m-ext-card__loading" aria-hidden="true" />
                 </template>
                 <template #error>
-                    <div class="m-ext-card__fallback">
-                        <template v-if="itemIconUrl">
-                            <div class="m-ext-card__fallback-medallion">
-                                <img :src="itemIconUrl" alt="" loading="lazy" class="m-ext-card__fallback-icon" />
-                            </div>
-                            <span class="m-ext-card__fallback-hint">{{ $t("exterior.imageUnavailable") }}</span>
-                        </template>
-                        <span v-else class="m-ext-card__fallback-text">{{ $t("exterior.imageUnavailable") }}</span>
-                    </div>
+                    <ExteriorCover class="m-ext-card__fallback" />
                 </template>
             </el-image>
 
-            <div v-else class="m-ext-card__fallback">
-                <template v-if="itemIconUrl">
-                    <div class="m-ext-card__fallback-medallion">
-                        <img :src="itemIconUrl" alt="" loading="lazy" class="m-ext-card__fallback-icon" />
-                    </div>
-                    <span class="m-ext-card__fallback-hint">{{ $t("exterior.imageUnavailable") }}</span>
-                </template>
-                <span v-else class="m-ext-card__fallback-text">{{ $t("exterior.imageUnavailable") }}</span>
-            </div>
+            <ExteriorCover v-else class="m-ext-card__fallback" />
         </div>
 
         <div class="m-ext-card__body">
@@ -65,13 +49,14 @@
 </template>
 
 <script>
+import ExteriorCover from "@/components/exterior/ExteriorCover.vue";
 import { iconLink } from "@jx3box/jx3box-common/js/utils";
 import ExteriorDomainBadge from "./ExteriorDomainBadge.vue";
 import { getPlayerTags, localizedExteriorLabel, pickExteriorCover } from "./meta";
 
 export default {
     name: "ExteriorCard",
-    components: { ExteriorDomainBadge },
+    components: { ExteriorCover, ExteriorDomainBadge },
     props: {
         item: { type: Object, required: true },
         role: { type: Number, default: 2 },
@@ -232,46 +217,7 @@ export default {
 }
 
 .m-ext-card__fallback {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 10px;
-    width: 100%;
-    height: 100%;
-}
-
-.m-ext-card__fallback-medallion {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 72px;
-    height: 72px;
-    border-radius: 18px;
-    background: rgba(255, 255, 255, 0.78);
-    border: 1px solid rgba(255, 255, 255, 0.9);
-    backdrop-filter: blur(8px);
-    box-shadow: 0 10px 24px rgba(30, 41, 59, 0.1);
-}
-
-.m-ext-card__fallback-icon {
-    width: 52px;
-    height: 52px;
-    border-radius: 11px;
-    object-fit: cover;
-}
-
-.m-ext-card__fallback-hint {
     font-size: 11px;
-    color: #64748b;
-    padding: 2px 10px;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.72);
-}
-
-.m-ext-card__fallback-text {
-    font-size: 12px;
-    color: @pvx-text-secondary;
 }
 
 .m-ext-card__body {

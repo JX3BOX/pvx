@@ -369,6 +369,51 @@
         }
     }
 
+    .m-ext-sales {
+        .sales-grid { gap: calc(@unit * .65); }
+        .sale-count { color: var(--ext-accent); }
+        .sale {
+            gap: calc(@unit * .65);
+            padding: calc(@unit * .78);
+            border-radius: calc(@unit * .8);
+            border-color: var(--ext-line);
+            background: var(--ext-surface);
+            color: var(--ext-secondary);
+            font-size: @detail-caption;
+            box-shadow: none;
+
+            .seller, .terms, .actions { gap: calc(@unit * .55); }
+            .el-avatar {
+                --el-avatar-size: calc(@unit * 2.1);
+                background: var(--ext-tint);
+                color: var(--ext-accent);
+                font-size: @detail-text;
+            }
+            b, .quantity { color: var(--ext-ink); }
+            b {
+                margin-bottom: calc(@unit * .15);
+                font-size: @detail-text;
+            }
+            strong { color: var(--ext-accent); font-size: @detail-title; }
+            p { font-size: @detail-text; }
+            .terms {
+                padding-top: calc(@unit * .55);
+                border-color: var(--ext-line);
+            }
+            .actions a {
+                gap: calc(@unit * .2);
+                min-height: @detail-button;
+                color: var(--ext-secondary);
+            }
+        }
+        .el-button.is-plain {
+            height: @detail-button;
+            padding: 0 calc(@unit * .65);
+            font-size: @detail-caption;
+            .el-icon--left { margin-right: calc(@unit * .25); }
+        }
+    }
+
     .m-ext-showcase__grid {
         grid-template-columns: repeat(auto-fill, minmax(min(136px, 100%), 1fr));
         gap: calc(@unit * .55);
@@ -386,191 +431,37 @@
         .u-show-pending-badge, .u-show-featured-badge, .u-show-body-badge, .u-show-pic-badge { font-size: @detail-tag; }
         .u-owner-btn { min-height: @detail-button; font-size: @detail-caption; }
     }
-    .m-ext-showcase__pager .el-pagination, .m-ext-discussion .el-pagination {
+    .m-ext-sales .el-pagination, .m-ext-showcase__pager .el-pagination {
         --el-pagination-button-height: @detail-button;
         --el-pagination-button-width: @detail-button;
         --el-pagination-font-size: @detail-caption;
     }
+}
 
-    .m-ext-discussion {
-        @comment-text: calc(@unit * .8125);
-        @comment-meta: calc(@unit * .75);
-        @comment-input: calc(@unit * .875);
+.m-ext-app-dark .c-custom-comment {
+    --ext-like-color: var(--ext-accent);
+    --ext-like-inactive: var(--ext-accent);
+}
 
-        padding: calc(@unit * .3) 0 calc(@unit * .75 + var(--ext-comment-bar-space, 0px));
-        border: 0;
-        background: transparent;
-        box-shadow: none;
-
-        .m-ext-comment-scrim {
-            position: fixed;
-            z-index: 7;
-            inset: 0;
-        }
-
-        .c-comment {
-            min-width: 0;
-            color: var(--ext-ink);
-            font-size: @comment-text;
-
-            .el-main { min-width: 0; }
-            .c-comment-box {
-                margin: 0 0 calc(@unit * .65);
-                padding: var(--ext-detail-card-padding);
-                border: 1px solid var(--ext-line);
-                border-radius: calc(@unit * 1.125);
-                background: var(--ext-surface);
-
-                .el-form-item { margin-bottom: 0; }
-                .u-mask {
-                    padding: 12px;
-                    border-radius: inherit;
-                    background: var(--ext-muted);
-                    font-size: @comment-text;
-                }
-                .el-textarea__inner {
-                    --el-input-bg-color: var(--ext-muted);
-                    --el-input-border-color: var(--ext-line);
-                    --el-input-focus-border-color: var(--ext-accent);
-                    border-radius: calc(@unit * .65);
-                    font-size: @comment-input;
-                    line-height: calc(@unit * 1.25);
-                }
-                .el-input__count { background: var(--ext-muted); color: var(--ext-secondary); font-size: @detail-tag; }
-                .c-comment-tools {
-                    flex-wrap: wrap;
-                    gap: 4px;
-                    width: 100%;
-                    height: auto;
-                    min-height: 40px;
-                }
-                .u-upload-icon { color: var(--ext-secondary); font-size: calc(@unit * 1.375); }
-                .c-comment-emotion .u-reference { width: calc(@unit * 1.25); height: calc(@unit * 1.25); }
-            }
-            .el-main > .c-comment-box {
-                position: fixed;
-                z-index: 8;
-                inset-inline: 0;
-                bottom: var(--ext-comment-bar-bottom, 0px);
-                box-sizing: border-box;
-                width: min(100%, 760px);
-                max-height: calc(var(--ext-comment-viewport-height, 100vh) * .55);
-                display: flex;
-                flex-direction: column;
-                margin: 0 auto;
-                padding: 8px var(--ext-detail-card-padding) calc(8px + env(safe-area-inset-bottom, 0px));
-                overflow-y: auto;
-                border-radius: calc(@unit * .94) calc(@unit * .94) 0 0;
-                box-shadow: 0 -3px 12px rgba(15, 23, 42, .08);
-
-                .el-form-item__content {
-                    display: grid;
-                    grid-template-columns: minmax(0, 1fr) auto;
-                    grid-template-areas:
-                        "editor editor"
-                        "attachments attachments"
-                        "tools publish";
-                    align-items: center;
-                    column-gap: 8px;
-                }
-                .el-textarea { grid-area: editor; }
-                .el-textarea__inner { height: calc(@unit * 5.75); resize: none; }
-                .c-comment-tools {
-                    grid-area: tools;
-                    margin-top: 4px;
-                    min-height: @detail-button;
-                }
-                .c-comment-secret {
-                    margin: 0;
-
-                    .el-checkbox__label { font-size: @comment-meta; }
-                }
-                .u-toolbar {
-                    grid-area: publish;
-                    width: auto;
-                    margin-top: 4px;
-                }
-                .u-uploader { grid-area: attachments; min-width: 0; }
-                .u-publish {
-                    height: auto;
-                    min-height: calc(@unit * 1.78);
-                    min-width: calc(@unit * 4);
-                    max-width: 28vw;
-                    margin: 0;
-                    padding: 4px calc(@unit * .67);
-                    border-radius: 999px;
-                    font-size: calc(@unit * .72);
-                    line-height: 1.3;
-                    white-space: normal;
-                    overflow-wrap: anywhere;
-                }
-            }
-            .u-ext-comment-trigger {
-                border: 0;
-                font: inherit;
-                cursor: pointer;
-                min-height: calc(@unit * 2.125);
-                padding: 0 calc(@unit * .75);
-                border-radius: 999px;
-                background: var(--ext-muted);
-                color: var(--ext-secondary);
-                font-size: @comment-input;
-                text-align: start;
-
-                &:focus-visible { outline: 2px solid var(--ext-accent); outline-offset: -2px; }
-            }
-            .c-comment-pages > .c-comment-box { display: none; }
-            .c-comment-panel {
-                flex-wrap: wrap;
-                gap: 8px;
-                margin: 0;
-                padding: 0 0 calc(@unit * .55);
-                border: 0;
-                border-bottom: 1px solid var(--ext-line);
-                background: transparent;
-
-                .u-order { flex-wrap: wrap; row-gap: 4px; }
-                .u-label { color: var(--ext-secondary); font-size: @comment-meta; }
-                .el-radio-button__inner {
-                    padding: calc(@unit * .35) calc(@unit * .5);
-                    font-size: @comment-input;
-                    line-height: 1;
-                }
-            }
-            .c-comment-list {
-                display: block;
-                margin: 0;
-                padding: calc(@unit * .72) 0;
-                border-color: var(--ext-line);
-
-                .u-flex-1 { min-width: 0; overflow-wrap: anywhere; }
-                .u-name { font-size: @comment-text; }
-                .u-text, .u-reply-text { font-size: @comment-text; line-height: 1.5; }
-                .u-date, .u-admin, .u-like-count { font-size: @comment-meta; }
-                .u-mark { font-size: @detail-tag; }
-            }
-            .c-comment-pages { margin-top: calc(@unit * .65); }
-            .c-comment-pages .u-pages {
-                float: none;
-                overflow-x: auto;
-            }
-        }
-
-        &:not(.is-comment-expanded) .c-comment .el-main > .c-comment-box {
-            > .el-form-item, > .u-mask { display: none; }
-        }
-    }
+.m-ext-show-drawer .c-custom-comment .p-reply-input-box {
+    max-width: 680px;
+    margin-right: 0;
 }
 
 .c-pvx-exterior-main.is-app-embedded .u-exterior-backtop {
     transform: translateY(calc(-1 * var(--ext-comment-bar-space, 0px)));
 }
 
-.el-notification.m-ext-app-top-notification.right {
-    inset-inline: 0;
-    width: min(330px, calc(100% - 32px));
-    margin-top: env(safe-area-inset-top, 0px);
-    margin-inline: auto;
+.c-pvx-exterior-main.is-app-embedded:has(.p-reply-input-overlay) .u-exterior-backtop {
+    visibility: hidden;
+}
+
+// 详情页浮动按钮靠边，避开卡片右侧的联系方式。
+.c-pvx-exterior-main.is-app-embedded:has(.m-ext-single-page) .u-exterior-backtop {
+    right: 1vw !important;
+    width: min(8vw, 36px);
+    height: min(8vw, 36px);
+    font-size: min(4vw, 18px);
 }
 
 .m-ext-app-filter-sheet.m-ext-detail-actions-sheet .m-ext-app-filter-sheet__links {

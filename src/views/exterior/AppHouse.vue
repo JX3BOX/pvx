@@ -200,8 +200,7 @@
                                     :to="{ name: 'exterior-list', query: { id: row.exterior.key } }"
                                     class="u-cover-link"
                                 >
-                                    <img v-if="itemCover(row)" :src="itemCover(row)" alt="" class="u-cover-img" />
-                                    <span v-else class="u-cover-fallback">{{ $t('exterior.imageUnavailable') }}</span>
+                                    <ExteriorCover :src="itemCover(row)" :size="44" class="u-cover-img" />
                                 </router-link>
                                 <div v-else class="u-cover-link">
                                     <span class="u-cover-fallback">{{ $t('exteriorHouse.unlisted') }}</span>
@@ -306,8 +305,7 @@
                                     :aria-label="row.exterior.name"
                                     class="u-cover-link"
                                 >
-                                    <img v-if="itemCover(row)" :src="itemCover(row)" alt="" loading="lazy" class="u-cover-img" />
-                                    <span v-else class="u-cover-fallback">{{ $t("exteriorHouse.unlisted") }}</span>
+                                    <ExteriorCover :src="itemCover(row)" :size="44" class="u-cover-img" />
                                 </router-link>
                                 <div v-else class="u-cover-link">
                                     <span class="u-cover-fallback">{{ $t("exteriorHouse.unlisted") }}</span>
@@ -379,7 +377,7 @@
         >
             <template v-if="sellingItem">
                 <div class="m-sell-header">
-                    <img v-if="itemCover(sellingItem)" :src="itemCover(sellingItem)" alt="" />
+                    <ExteriorCover v-if="sellingItem.exterior" :src="itemCover(sellingItem)" icon-only />
                     <div class="min-w-0 flex-1">
                         <div class="u-sell-name truncate text-base font-bold text-slate-800">
                             {{ sellingItem.exterior?.name || sellingItem.exterior_key }}
@@ -546,6 +544,7 @@
 </template>
 
 <script>
+import ExteriorCover from "@/components/exterior/ExteriorCover.vue";
 import appThemeOptions from "./shared/app-theme-options";
 import { ArrowLeft, FolderOpened, Plus, Search } from "@element-plus/icons-vue";
 import ExteriorAppBottomSheet from "@/components/exterior/ExteriorAppBottomSheet.vue";
@@ -556,7 +555,7 @@ import pageOptions from "./shared/house-options";
 
 export default {
     name: "ExteriorAppHouse",
-    components: { ArrowLeft, ExteriorAppBottomSheet, ExteriorWarehouseEntryDialog, FolderOpened, Plus, PvxEmptyState, PvxSurface, Search },
+    components: { ExteriorCover, ArrowLeft, ExteriorAppBottomSheet, ExteriorWarehouseEntryDialog, FolderOpened, Plus, PvxEmptyState, PvxSurface, Search },
     mixins: [pageOptions, appThemeOptions],
     data() {
         return {

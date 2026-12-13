@@ -22,7 +22,7 @@
                 <button type="button" aria-haspopup="dialog" @click="choose('add-to-warehouse')">
                     <Box aria-hidden="true" />{{ $t("exterior.warehouse.add") }}
                 </button>
-                <button v-if="isPro && canPreviewModel" type="button" @click="choose('try-on')">
+                <button v-if="canPreviewModel" type="button" @click="choose('try-on')">
                     <View aria-hidden="true" />{{ $t("exterior.studio.enterDetail") }}
                 </button>
             </template>
@@ -44,8 +44,8 @@
                             type="button"
                             role="tab"
                             class="u-mode-btn"
-                            :class="{ 'is-active': previewMode === 'image' }"
-                            :aria-selected="previewMode === 'image'"
+                            :class="{ 'is-active': !showModel }"
+                            :aria-selected="!showModel"
                             @click="$emit('update:previewMode', 'image')"
                         >
                             <el-icon><Picture /></el-icon>
@@ -56,8 +56,8 @@
                             type="button"
                             role="tab"
                             class="u-mode-btn"
-                            :class="{ 'is-active': previewMode === 'model' }"
-                            :aria-selected="previewMode === 'model'"
+                            :class="{ 'is-active': showModel }"
+                            :aria-selected="showModel"
                             @click="$emit('update:previewMode', 'model')"
                         >
                             <el-icon><View /></el-icon>
@@ -68,8 +68,8 @@
 
                 <!-- 左侧：视觉展示舞台（高清图集 / 3D 试穿无缝切换） -->
                 <section class="m-ext-stage-col">
-                    <div class="m-ext-stage-frame" :class="{ 'is-3d': previewMode === 'model' }">
-                        <template v-if="previewMode === 'model'">
+                    <div class="m-ext-stage-frame" :class="{ 'is-3d': showModel }">
+                        <template v-if="showModel">
                             <slot name="preview-3d" :item="item" :body-type="activeCoverRole">
                                 <ExteriorModelPreview
                                     v-if="!item.local_preview"
@@ -110,17 +110,11 @@
                                         @keydown.space.prevent="openAppPreview(media)"
                                     >
                                         <template #error>
-                                            <div class="m-ext-stage-fallback">
-                                                <img v-if="itemIconUrl" :src="itemIconUrl" alt="" class="u-fallback-icon" />
-                                                <span>{{ $t("exterior.imageUnavailable") }}</span>
-                                            </div>
+                                            <ExteriorCover class="m-ext-stage-fallback" />
                                         </template>
                                     </el-image>
                                 </div>
-                                <div v-else class="m-ext-stage-fallback">
-                                    <img v-if="itemIconUrl" :src="itemIconUrl" alt="" class="u-fallback-icon" />
-                                    <span>{{ $t("exterior.imageUnavailable") }}</span>
-                                </div>
+                                <ExteriorCover v-else class="m-ext-stage-fallback" />
                                 <template v-if="hasSwipeGallery">
                                     <button
                                         type="button"
@@ -266,30 +260,37 @@
                 :query-keys="showcaseTarget.queryKeys"
                 :canonical-name="showcaseTarget.publishName"
                 :is-canonical-redirect="showcaseTarget.isCanonicalRedirect"
-            />
+            >
+                <template #comments="{ post }">
+                    <CustomComment :key="post.ID" :id="String(post.ID)" category="post" :author-id="post.post_author" />
+                </template>
+            </ExteriorShowcase>
         </slot>
 
+        <ExteriorSales v-if="item.key && !item.local_preview" :item="item" class="m-ext-section" />
+
         <!-- 底部评论区 -->
-        <ExteriorDiscussion
+        <CustomComment
             v-if="!item.local_preview && commentTargetId"
             :key="commentTargetId"
-            :comment-id="commentTargetId"
-            app-embedded
-            class="m-ext-section"
+            :id="commentTargetId"
+            category="exterior"
         />
     </div>
 </template>
 
 <script>
+import ExteriorCover from "@/components/exterior/ExteriorCover.vue";
 import Viewer from "viewerjs";
 import "viewerjs/dist/viewer.css";
 import { bindAppPreviewDismiss } from "./app-preview-gesture";
 import { ArrowLeft, ArrowRight, Box, Picture, Star, StarFilled, View } from "@element-plus/icons-vue";
 import ExteriorAppSheet from "@/components/exterior/ExteriorAppSheet.vue";
 import ExteriorDetailTitle from "@/components/exterior/ExteriorDetailTitle.vue";
-import ExteriorDiscussion from "@/components/exterior/ExteriorDiscussion.vue";
+import CustomComment from "./comment/CustomComment.vue";
 import ExteriorModelPreview from "@/components/exterior/ExteriorModelPreview.vue";
 import ExteriorRelatedGraph from "@/components/exterior/ExteriorRelatedGraph.vue";
+import ExteriorSales from "./ExteriorSales.vue";
 import ExteriorShowcase from "@/components/exterior/ExteriorShowcase.vue";
 import ExteriorWarehouseEntryDialog from "@/components/exterior/ExteriorWarehouseEntryDialog.vue";
 import PvxSectionHeader from "@/components/design/PvxSectionHeader.vue";
@@ -298,7 +299,7 @@ import pageOptions from "./exterior-detail-options";
 
 export default {
     name: "ExteriorAppDetail",
-    components: { ArrowLeft, ArrowRight, Box, ExteriorAppSheet, ExteriorDetailTitle, ExteriorDiscussion, ExteriorModelPreview, ExteriorRelatedGraph, ExteriorShowcase, ExteriorWarehouseEntryDialog, Picture, PvxSectionHeader, PvxSurface, Star, StarFilled, View },
+    components: { ExteriorCover, ArrowLeft, ArrowRight, Box, ExteriorAppSheet, ExteriorDetailTitle, CustomComment, ExteriorModelPreview, ExteriorRelatedGraph, ExteriorSales, ExteriorShowcase, ExteriorWarehouseEntryDialog, Picture, PvxSectionHeader, PvxSurface, Star, StarFilled, View },
     mixins: [pageOptions],
     props: {
         appThemeClass: { type: String, required: true },
@@ -307,7 +308,7 @@ export default {
     emits: ["update:moreVisible", "navigate"],
     computed: {
         hasSwipeGallery() {
-            return this.previewMode === "image" && this.stageMediaList.length > 1;
+            return !this.showModel && this.stageMediaList.length > 1;
         },
         activeStageIndex() {
             return this.stageMediaList.findIndex((entry) => entry.id === this.activeMedia?.id);

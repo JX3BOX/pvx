@@ -8,24 +8,10 @@
 
             <!-- 操作按钮组（收藏 / 加入仓库 / 带入试衣间） -->
             <div class="m-ext-actions">
-                <router-link
-                    class="el-button"
-                    :to="{ name: 'exterior-market', query: { item: item.key, itemName: item.name } }"
-                >
-                    <el-icon class="el-icon--left"><Shop /></el-icon>
-                    {{ $t("pages.index.ui.menus.market") }}
-                </router-link>
-                <router-link
-                    v-if="!item.local_preview && item.tradable_item"
-                    class="el-button"
-                    :to="publishSaleRoute"
-                >
-                    <el-icon class="el-icon--left" aria-hidden="true"><Plus /></el-icon>
-                    发布卖单
-                </router-link>
                 <el-button
                     v-if="!item.local_preview"
-                    :type="starred ? 'primary' : 'default'"
+                    :class="{ 'is-starred': starred }"
+                    :aria-pressed="!!starred"
                     :plain="!starred"
                     :loading="starBusy"
                     @click="toggleStar"
@@ -45,7 +31,6 @@
 
                 <el-button
                     v-if="!item.local_preview && canPreviewModel"
-                    v-show="isPro"
                     type="primary"
                     @click="enterFittingRoom"
                 >
@@ -71,8 +56,8 @@
                             type="button"
                             role="tab"
                             class="u-mode-btn"
-                            :class="{ 'is-active': previewMode === 'image' }"
-                            :aria-selected="previewMode === 'image'"
+                            :class="{ 'is-active': !showModel }"
+                            :aria-selected="!showModel"
                             @click="$emit('update:previewMode', 'image')"
                         >
                             <el-icon><Picture /></el-icon>
@@ -83,8 +68,8 @@
                             type="button"
                             role="tab"
                             class="u-mode-btn"
-                            :class="{ 'is-active': previewMode === 'model' }"
-                            :aria-selected="previewMode === 'model'"
+                            :class="{ 'is-active': showModel }"
+                            :aria-selected="showModel"
                             @click="$emit('update:previewMode', 'model')"
                         >
                             <el-icon><View /></el-icon>
@@ -95,8 +80,8 @@
 
                 <!-- 左侧：视觉展示舞台（高清图集 / 3D 试穿无缝切换） -->
                 <section class="m-ext-stage-col">
-                    <div class="m-ext-stage-frame" :class="{ 'is-3d': previewMode === 'model' }">
-                        <template v-if="previewMode === 'model'">
+                    <div class="m-ext-stage-frame" :class="{ 'is-3d': showModel }">
+                        <template v-if="showModel">
                             <slot name="preview-3d" :item="item" :body-type="activeCoverRole">
                                 <ExteriorModelPreview
                                     v-if="!item.local_preview"
@@ -146,17 +131,11 @@
                                         class="m-ext-stage-img"
                                     >
                                         <template #error>
-                                            <div class="m-ext-stage-fallback">
-                                                <img v-if="itemIconUrl" :src="itemIconUrl" alt="" class="u-fallback-icon" />
-                                                <span>{{ $t("exterior.imageUnavailable") }}</span>
-                                            </div>
+                                            <ExteriorCover class="m-ext-stage-fallback" />
                                         </template>
                                     </el-image>
                                 </div>
-                                <div v-else class="m-ext-stage-fallback">
-                                    <img v-if="itemIconUrl" :src="itemIconUrl" alt="" class="u-fallback-icon" />
-                                    <span>{{ $t("exterior.imageUnavailable") }}</span>
-                                </div>
+                                <ExteriorCover v-else class="m-ext-stage-fallback" />
                                 <ExteriorStageHint v-if="activeMedia" overlay>{{ $t("exterior.galleryHelp") }}</ExteriorStageHint>
                             </div>
                         </template>
@@ -266,6 +245,8 @@
             />
         </slot>
 
+        <ExteriorSales v-if="item.key && !item.local_preview" :item="item" class="m-ext-section" />
+
         <!-- 底部评论区 -->
         <ExteriorDiscussion
             v-if="!item.local_preview && commentTargetId"
@@ -277,33 +258,33 @@
 </template>
 
 <script>
-import { Box, Picture, Plus, Shop, Star, StarFilled, View } from "@element-plus/icons-vue";
+import ExteriorCover from "@/components/exterior/ExteriorCover.vue";
+import { Box, Picture, Star, StarFilled, View } from "@element-plus/icons-vue";
 import ExteriorDetailTitle from "@/components/exterior/ExteriorDetailTitle.vue";
 import ExteriorDiscussion from "@/components/exterior/ExteriorDiscussion.vue";
 import ExteriorModelPreview from "@/components/exterior/ExteriorModelPreview.vue";
 import ExteriorRelatedGraph from "@/components/exterior/ExteriorRelatedGraph.vue";
+import ExteriorSales from "./ExteriorSales.vue";
 import ExteriorShowcase from "@/components/exterior/ExteriorShowcase.vue";
 import ExteriorStageHint from "@/components/exterior/ExteriorStageHint.vue";
 import ExteriorWarehouseEntryDialog from "@/components/exterior/ExteriorWarehouseEntryDialog.vue";
 import PvxSurface from "@/components/design/PvxSurface.vue";
-import { exteriorOption } from "@/service/exterior-market";
 import pageOptions from "./exterior-detail-options";
 
 export default {
     name: "ExteriorDetail",
-    components: { Box, ExteriorDetailTitle, ExteriorDiscussion, ExteriorModelPreview, ExteriorRelatedGraph, ExteriorShowcase, ExteriorStageHint, ExteriorWarehouseEntryDialog, Picture, Plus, PvxSurface, Shop, Star, StarFilled, View },
+    components: { ExteriorCover, Box, ExteriorDetailTitle, ExteriorDiscussion, ExteriorModelPreview, ExteriorRelatedGraph, ExteriorSales, ExteriorShowcase, ExteriorStageHint, ExteriorWarehouseEntryDialog, Picture, PvxSurface, Star, StarFilled, View },
     mixins: [pageOptions],
-    computed: {
-        publishSaleRoute() {
-            const { __env, __theme } = this.$route.query;
-            return {
-                name: "exterior-market",
-                query: { item: this.item.key, itemName: this.item.name, publish: "1", __env, __theme },
-                state: { exteriorPublishItem: exteriorOption(this.item) },
-            };
-        },
-    },
 };
 </script>
 
 <style scoped lang="less" src="./exterior-detail.less"></style>
+
+<style scoped>
+.m-ext-showcase :deep(.c-pvx-section-header__action .el-button),
+.m-ext-sales :deep(.c-pvx-section-header__action .el-button) {
+    height: 32px;
+    padding: 0 16px;
+    font-size: 13px;
+}
+</style>

@@ -21,6 +21,7 @@ import {
 export default {
     props: {
         item: { type: Object, required: true },
+        isPro: Boolean,
         previewMode: { type: String, required: true },
     },
     emits: ["update:previewMode"],
@@ -31,7 +32,6 @@ export default {
             featuredImages: [],
             graphNodes: [],
             graphEdges: [],
-            isPro: false,
             starred: false,
             favoriteCount: 0,
             starBusy: false,
@@ -52,7 +52,11 @@ export default {
         bodyLabels() {
             return Object.fromEntries(BODY_TYPES.map(({ id, key }) => [id, this.$t(`exterior.bodyTypes.${key}`)]));
         },
+        showModel() {
+            return this.canPreviewModel && this.previewMode === "model";
+        },
         canPreviewModel() {
+            if (!this.isPro) return false;
             return (
                 Boolean(this.item.local_preview) ||
                 (MODEL_CAPABLE_DOMAINS.has(this.item.domain) &&
@@ -258,15 +262,17 @@ export default {
             return links.sort((a, b) => a.tier - b.tier || a.name.localeCompare(b.name, this.$i18n.locale)).slice(0, 6);
         },
     },
-    async created() {
+    watch: {
+        canPreviewModel: {
+            immediate: true,
+            handler() {
+                this.scheduleRuntimePrefetch();
+            },
+        },
+    },
+    created() {
         this.$store.dispatch("initPreferredRole");
-        if (!this.item.local_preview) {
-            this.loadStarStatus();
-            if (this.canPreviewModel && User.isLogin()) {
-                this.scheduleRuntimePrefetch(520);
-                this.isPro = await User.isPRO().catch(() => false);
-            }
-        }
+        if (!this.item.local_preview) this.loadStarStatus();
     },
     beforeUnmount() {
         clearTimeout(this.prefetchTimer);
@@ -301,6 +307,7 @@ export default {
             this.$refs.warehouseEntry.openAddDialog(this.item);
         },
         enterFittingRoom() {
+            if (!this.canPreviewModel) return;
             this.$router.push({
                 name: "exterior-studio",
                 query: {
