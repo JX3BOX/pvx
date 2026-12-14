@@ -199,6 +199,7 @@ export default {
                 exclude_full_outfit: sub.exclude_full_outfit || undefined,
                 role: this.role,
                 has_model: 1,
+                image_mode: "studio",
                 keyword: this.keywordInput.trim() || undefined,
                 limit: PAGE_LIMIT,
                 include_total: false,

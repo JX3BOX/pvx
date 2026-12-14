@@ -32,6 +32,7 @@ const MAX_HISTORY_ITEMS = 60;
 const MAX_CACHED_KEYS = 200;
 const VALID_ROLES = [1, 2, 5, 6];
 const EQUIPABLE_DOMAINS = new Set(["outfit", "part", "hair", "pendant", "weapon", "effect", "posture", "bundle"]);
+const STUDIO_IMAGE_PARAMS = { image_mode: "studio" };
 
 function loadStoredValue(key, fallback, allowed) {
     try {
@@ -1143,7 +1144,7 @@ export default {
             const rawResults = await Promise.all(
                 keys.map(async (key) => {
                     const domain = key.split("_")[0];
-                    const detailPromise = getExteriorsDetail(key).catch((err) => {
+                    const detailPromise = getExteriorsDetail(key, undefined, STUDIO_IMAGE_PARAMS).catch((err) => {
                         if (isAuthError(err)) throw err;
                         return null;
                     });
@@ -1155,7 +1156,7 @@ export default {
                         : Promise.resolve(null);
                     const graphPromise =
                         domain === "bundle" || (domain === "outfit" && !hasExplicitHair)
-                            ? getExteriorGraphCached(key).catch(() => null)
+                            ? getExteriorGraphCached(key, undefined, STUDIO_IMAGE_PARAMS).catch(() => null)
                             : Promise.resolve(null);
                     const [detail, model, graph] = await Promise.all([detailPromise, modelPromise, graphPromise]);
                     return { key, domain, detail, model, graph };
@@ -1173,7 +1174,7 @@ export default {
                             const resolveOne = async (targetKey) => {
                                 const targetDomain = targetKey.split("_")[0];
                                 const [childDetail, childModel] = await Promise.all([
-                                    getExteriorsDetail(targetKey).catch((err) => {
+                                    getExteriorsDetail(targetKey, undefined, STUDIO_IMAGE_PARAMS).catch((err) => {
                                         if (isAuthError(err)) throw err;
                                         return null;
                                     }),
@@ -1233,7 +1234,8 @@ export default {
             const alreadyHasHair = meshItems.some((e) => e.domain === "hair");
             if (outfitEntry && !alreadyHasHair) {
                 const graph =
-                    outfitEntry.graph || (await getExteriorGraphCached(outfitEntry.item.key).catch(() => null));
+                    outfitEntry.graph ||
+                    (await getExteriorGraphCached(outfitEntry.item.key, undefined, STUDIO_IMAGE_PARAMS).catch(() => null));
                 if (graph) {
                     const { pairedHairs } = extractStudioGraphRelations(graph, outfitEntry.item.key);
                     for (const hair of pairedHairs) {
@@ -1343,7 +1345,7 @@ export default {
                 .filter((s) => /^(bundle|outfit|part|hair|pendant|weapon|effect|posture)_\d+$/.test(s));
             for (const key of keys) {
                 try {
-                    const item = await getExteriorsDetail(key);
+                    const item = await getExteriorsDetail(key, undefined, STUDIO_IMAGE_PARAMS);
                     if (item) await this.equipSingleOrBundle(item);
                 } catch {
                     // ignore invalid query item
@@ -1355,15 +1357,19 @@ export default {
             const domain = item.domain || String(item.key).split("_")[0];
             if (domain === "bundle") {
                 const [detail, graph] = await Promise.all([
-                    item.relations ? Promise.resolve(item) : getExteriorsDetail(item.key).catch(() => item),
-                    getExteriorGraphCached(item.key).catch(() => null),
+                    item.relations
+                        ? Promise.resolve(item)
+                        : getExteriorsDetail(item.key, undefined, STUDIO_IMAGE_PARAMS).catch(() => item),
+                    getExteriorGraphCached(item.key, undefined, STUDIO_IMAGE_PARAMS).catch(() => null),
                 ]);
                 const targetSpecs = this.extractBundleTargetSpecs(item.key, detail, graph);
                 if (!targetSpecs.length) throw new Error(this.$t('exteriorStudio.emptyBundle'));
                 const children = await Promise.all(
                     targetSpecs.map(async ({ key, fallbackKey }) => ({
-                        primary: await getExteriorsDetail(key).catch(() => null),
-                        fallback: fallbackKey ? await getExteriorsDetail(fallbackKey).catch(() => null) : null,
+                        primary: await getExteriorsDetail(key, undefined, STUDIO_IMAGE_PARAMS).catch(() => null),
+                        fallback: fallbackKey
+                            ? await getExteriorsDetail(fallbackKey, undefined, STUDIO_IMAGE_PARAMS).catch(() => null)
+                            : null,
                     }))
                 );
                 let equippedCount = 0;
@@ -1393,7 +1399,7 @@ export default {
                 (entry) => entry.domain === "hair" || (entry.parts || []).some((p) => p.slot === "hair")
             );
             if (hasHair) return null;
-            const graph = await getExteriorGraphCached(outfitKey).catch(() => null);
+            const graph = await getExteriorGraphCached(outfitKey, undefined, STUDIO_IMAGE_PARAMS).catch(() => null);
             if (!graph) return null;
             const { pairedHairs } = extractStudioGraphRelations(graph, outfitKey);
             for (const hair of pairedHairs) {

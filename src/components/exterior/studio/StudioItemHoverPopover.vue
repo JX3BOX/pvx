@@ -343,7 +343,7 @@ export default {
             this._abortController = controller;
             this.loading = true;
             try {
-                const graph = await getExteriorGraphCached(key, controller.signal);
+                const graph = await getExteriorGraphCached(key, controller.signal, { image_mode: "studio" });
                 if (seq !== this._reqSeq) return;
                 this.graph = graph || null;
                 await this.$nextTick();

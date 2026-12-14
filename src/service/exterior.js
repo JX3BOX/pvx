@@ -29,45 +29,47 @@ export function getExteriorsList(params, signal) {
     return getCatalog("list", params, signal);
 }
 
-export function getExteriorsDetail(id, signal) {
-    return getCatalog(encodeURIComponent(id), undefined, signal);
+export function getExteriorsDetail(id, signal, params) {
+    return getCatalog(encodeURIComponent(id), params, signal);
 }
 
 const MAX_GRAPH_CACHE = 128;
 const graphCache = new Map();
 const graphInflight = new Map();
 
-export function getExteriorGraph(id, signal) {
-    return getCatalog(`${encodeURIComponent(id)}/graph`, undefined, signal);
+export function getExteriorGraph(id, signal, params) {
+    return getCatalog(`${encodeURIComponent(id)}/graph`, params, signal);
 }
 
-export async function getExteriorGraphCached(id, signal) {
+export async function getExteriorGraphCached(id, signal, params) {
     const key = String(id || "").trim();
     if (!key) return null;
-    const cached = graphCache.get(key);
+    const mode = params?.image_mode || "default";
+    const cacheKey = mode === "default" ? key : `${key}::${mode}`;
+    const cached = graphCache.get(cacheKey);
     if (cached) {
-        graphCache.delete(key);
-        graphCache.set(key, cached);
+        graphCache.delete(cacheKey);
+        graphCache.set(cacheKey, cached);
         return cached;
     }
 
-    let pending = graphInflight.get(key);
+    let pending = graphInflight.get(cacheKey);
     if (!pending) {
-        pending = getExteriorGraph(key)
+        pending = getExteriorGraph(key, undefined, params)
             .then((graph) => {
                 if (graph) {
                     if (graphCache.size >= MAX_GRAPH_CACHE) {
                         const oldest = graphCache.keys().next().value;
                         if (oldest) graphCache.delete(oldest);
                     }
-                    graphCache.set(key, graph);
+                    graphCache.set(cacheKey, graph);
                 }
                 return graph || null;
             })
             .finally(() => {
-                graphInflight.delete(key);
+                graphInflight.delete(cacheKey);
             });
-        graphInflight.set(key, pending);
+        graphInflight.set(cacheKey, pending);
     }
 
     return raceSignal(pending, signal);
