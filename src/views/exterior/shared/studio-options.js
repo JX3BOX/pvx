@@ -8,6 +8,7 @@ import { localizedExteriorLabel, BODY_LABEL_MAP, BODY_TYPES, DOMAIN_META, pickEx
 import {
     getCachedUserVerifyStatus,
     getCharacterBaseModel,
+    getDefaultFaceStyleForRole,
     getExteriorGraphCached,
     getExteriorModel,
     getExteriorsDetail,
@@ -15,6 +16,7 @@ import {
     getFaceExpressionsManifest,
     getMetaBaseModelUrl,
     getPetBehaviorsManifest,
+    getStylizedBaseModelUrl,
     getUserVerifyStatus,
     getWeaponStanceClipUrl,
     getWeaponStancesManifest,
@@ -80,6 +82,9 @@ export default {
     data() {
         const routeRole = Number(this.$route.query.role);
         const initRole = VALID_ROLES.includes(routeRole) ? routeRole : null;
+        const routeFace = this.$route.query.face;
+        const hasExplicitFace = routeFace === "meta" || routeFace === "stylized";
+        const initialRole = initRole || this.$store.state.preferredRole || 2;
         const storedHistory = loadStoredJson(HISTORY_STORAGE_KEY, []);
         const storedCached = loadStoredJson(CACHED_STORAGE_KEY, {});
         return {
@@ -114,7 +119,8 @@ export default {
             ],
             explicitRole: initRole,
             preserveCatalogRole: this.$router.options.history.state.preserveCatalogRole === true,
-            faceStyle: this.$route.query.face === "meta" ? "meta" : "stylized",
+            explicitFaceStyle: hasExplicitFace,
+            faceStyle: hasExplicitFace ? routeFace : getDefaultFaceStyleForRole(initialRole),
             activeView: "front",
             locomotion: "idle",
             playing: true,
@@ -265,6 +271,9 @@ export default {
             if (!this.explicitRole && VALID_ROLES.includes(Number(role))) {
                 this.explicitRole = Number(role);
             }
+        }
+        if (!this.explicitFaceStyle) {
+            this.faceStyle = getDefaultFaceStyleForRole(this.activeRole);
         }
         getPetBehaviorsManifest()
             .then((manifest) => {
@@ -723,6 +732,9 @@ export default {
             if (this.faceStyle === "meta") {
                 return getMetaBaseModelUrl(this.activeRole);
             }
+            if (this.activeRole === 6) {
+                return getStylizedBaseModelUrl(6);
+            }
             const res = await getCharacterBaseModel(this.activeRole);
             if (!res?.modelUrl) throw new Error(this.$t('exteriorStudio.missingBase'));
             return res.modelUrl;
@@ -887,6 +899,9 @@ export default {
         async selectRole(nextRole) {
             if (nextRole === this.activeRole || this.stageLoading) return;
             this.explicitRole = nextRole;
+            if (!this.explicitFaceStyle) {
+                this.faceStyle = getDefaultFaceStyleForRole(nextRole);
+            }
             if (!this.preserveCatalogRole) {
                 this.$store.commit("setPreferredRole", { role: nextRole, persist: true });
             }
@@ -894,10 +909,12 @@ export default {
         },
         async onSwitchFaceStyle(nextStyle) {
             if (nextStyle === this.faceStyle || this.stageLoading) return;
+            this.explicitFaceStyle = true;
             this.faceStyle = nextStyle;
             await this.loadBaseStage();
         },
         async onApplyFaceProfile(req) {
+            this.explicitFaceStyle = true;
             const targetStyle = req.profile.kind === "realistic-face" ? "meta" : "stylized";
             if (targetStyle !== this.faceStyle) {
                 this.pendingFaceApply = req;
@@ -1701,8 +1718,11 @@ export default {
             url.searchParams.delete("__theme");
             url.searchParams.delete("__token");
             url.searchParams.set("role", String(this.activeRole));
-            if (this.faceStyle === "meta") url.searchParams.set("face", "meta");
-            else url.searchParams.delete("face");
+            if (this.faceStyle !== getDefaultFaceStyleForRole(this.activeRole)) {
+                url.searchParams.set("face", this.faceStyle);
+            } else {
+                url.searchParams.delete("face");
+            }
             if (this.wornCapsules.length) {
                 url.searchParams.set("wear", this.wornCapsules.map((c) => c.key).join(","));
             } else {

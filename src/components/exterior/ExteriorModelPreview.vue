@@ -269,6 +269,7 @@ import { defineAsyncComponent } from "vue";
 import User from "@jx3box/jx3box-common/js/user";
 import {
     getCachedUserVerifyStatus,
+    getDefaultPhotoBaseModelUrl,
     getExteriorModel,
     getUserVerifyStatus,
     hasPendingVerifyWindow,
@@ -609,9 +610,13 @@ export default {
             if (hair?.modelUrl && hair.modelUrl !== primary.modelUrl) {
                 attachments.push(hair.modelUrl);
             }
+            const baseUrl =
+                role && !primary.isolated && primary.baseUrl
+                    ? getDefaultPhotoBaseModelUrl(role)
+                    : primary.baseUrl;
             return {
                 modelUrl: primary.modelUrl,
-                baseUrl: primary.baseUrl,
+                baseUrl,
                 attachments,
                 isolated: primary.isolated,
             };

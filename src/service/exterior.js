@@ -871,9 +871,25 @@ export function getCharacterBaseModel(role, signal) {
     return getExteriorModel("character_base", role, signal);
 }
 
+// 与自动摄影保持一致的默认脸型体系：成男/成女/正太用写实摄影脸，萝莉用写意摄影脸。
+export function getDefaultFaceStyleForRole(role) {
+    return Number(role) === 6 ? "stylized" : "meta";
+}
+
 export function getMetaBaseModelUrl(role) {
     const validRole = [1, 2, 5, 6].includes(Number(role)) ? Number(role) : 2;
     return `${FACE_ASSETS_CDN_BASE}/meta-base-${validRole}/model.gltf`;
+}
+
+export function getStylizedBaseModelUrl(role) {
+    const validRole = [1, 2, 5, 6].includes(Number(role)) ? Number(role) : 6;
+    return `${FACE_ASSETS_CDN_BASE}/stylized-base-${validRole}/model.gltf`;
+}
+
+export function getDefaultPhotoBaseModelUrl(role) {
+    return getDefaultFaceStyleForRole(role) === "meta"
+        ? getMetaBaseModelUrl(role)
+        : getStylizedBaseModelUrl(role);
 }
 
 export function getFaceDecalManifestUrl(role) {
