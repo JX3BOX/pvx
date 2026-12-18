@@ -15,6 +15,7 @@ const services = {
     fetchAchievementWorkbenchDifficulty: async () => ({}),
     fetchAchievementWorkbenchDifficultyMetrics: async () => ({}),
     fetchAchievementWorkbenchTags: async () => ({}),
+    fetchAchievementWorkbenchHiddenTagIds: async () => [],
 };
 function load(file) {
     if (cache.has(file)) return cache.get(file);
@@ -41,10 +42,14 @@ function load(file) {
     return module.exports;
 }
 function instance(component, props = {}) {
-    const vm = { ...(component.data?.() || {}), $t: (key) => key, $store: { state: { client: "std" } }, ...props };
-    Object.entries(component.methods || {}).forEach(([name, method]) => { vm[name] = method.bind(vm); });
-    Object.entries(component.computed || {}).forEach(([name, get]) => {
-        Object.defineProperty(vm, name, { get: get.bind(vm) });
+    const options = [...(component.mixins || []), component];
+    const vm = Object.assign({}, ...options.map((option) => option.data?.()),
+        { $t: (key) => key, $store: { state: { client: "std" } } }, props);
+    options.forEach((option) => {
+        Object.entries(option.methods || {}).forEach(([name, method]) => { vm[name] = method.bind(vm); });
+        Object.entries(option.computed || {}).forEach(([name, get]) => {
+            Object.defineProperty(vm, name, { get: get.bind(vm) });
+        });
     });
     return vm;
 }
@@ -182,6 +187,71 @@ async function run() {
     await searchPage.setListFilter("tier", "normal");
     assert.strictEqual(searchCalls.at(-1).tier, "normal");
     assert.deepStrictEqual(searchPage.visibleRecords.map((item) => item.id), ["1"]);
+
+    const mapRequests = [];
+    services.fetchAchievementWorkbenchRecordsBatched = async (options) => {
+        mapRequests.push(options);
+        const scenes = { 1: "100", 2: "100", 3: "200", 5: "300" };
+        return options.ids.map((id) => ({ id, map: { sceneId: scenes[id], worldMapId: "400" } }));
+    };
+    const mapPage = instance(progressComponent, {
+        metadata,
+        menus: {
+            mixed: {
+                ...menus.mixed,
+                children: [
+                    { sub: "mixed", detail: 11, achievements: [1, 2, 4, 5] },
+                    { sub: "mixed", detail: 12, achievements: [3] },
+                ],
+            },
+        },
+        maps: ["100", "200", "300", "400"].map((id) => ({ id, name: `副本 ${id}` })),
+        completedIds,
+    });
+    mapPage.loadVisibleRecords = async () => {};
+    await mapPage.loadCategoryMaps(true);
+    assert.deepStrictEqual(mapPage.mapOptions.map((map) => map.id), ["100", "200", "300", "400"]);
+    assert.strictEqual(mapRequests.length, 0);
+
+    await mapPage.selectListCategory("mixed:11");
+    await mapPage.setListFilter("completion", "incomplete");
+    assert.deepStrictEqual(mapPage.mapOptions, [], "分类地图加载前不展示其他分类的地图");
+    await Promise.all([mapPage.loadCategoryMaps(true), mapPage.loadCategoryMaps(true)]);
+    assert.deepStrictEqual(mapRequests, [{ ids: ["1", "2"], client: "std", attributes: "ID,SceneID" }]);
+    assert.deepStrictEqual(mapPage.mapOptions.map((map) => map.id), ["100"], "地图按场景去重，已完成成就也参与地图选项");
+
+    mapPage.filters.mapId = "100";
+    mapPage.filters.keyword = "成就";
+    mapPage.runSearch = async () => searchCalls.push({ ...mapPage.filters });
+    await mapPage.selectListCategory("mixed:12");
+    assert.deepStrictEqual([searchCalls.at(-1).mapId, searchCalls.at(-1).keyword], ["", "成就"]);
+    await mapPage.loadCategoryMaps(true);
+    assert.deepStrictEqual(mapPage.mapOptions.map((map) => map.id), ["200"]);
+
+    await mapPage.setListFilter("tier", "wujia");
+    await mapPage.selectListCategory("mixed:11");
+    await mapPage.loadCategoryMaps(true);
+    assert.deepStrictEqual(mapPage.mapOptions.map((map) => map.id), ["300"], "同一分类在不同档位使用各自的地图");
+
+    const compareMapPage = instance(load("src/components/wiki/compare/AchievementComparePage.vue").default, {
+        metadata, menus: mapPage.menus, maps: mapPage.maps, selectedFilters: ["r1,2"],
+    });
+    compareMapPage.loadVisibleRecords = async () => {};
+    compareMapPage.scrollToAchievementList = async () => {};
+    await compareMapPage.selectDetail({ categoryId: "mixed", detailId: "11" });
+    await compareMapPage.loadCategoryMaps(true);
+    assert.deepStrictEqual(compareMapPage.mapOptions.map((map) => map.id), ["100"], "亲友对比按子分类提供地图");
+    assert.deepStrictEqual(mapRequests.at(-1).ids, ["1", "2"], "地图选项不受对比状态影响");
+    compareMapPage.mapId = "100";
+    compareMapPage.keyword = "成就";
+    compareMapPage.runSearch = async (overrides) => {
+        Object.assign(compareMapPage, overrides);
+        assert.strictEqual(compareMapPage.keyword, "成就");
+    };
+    await compareMapPage.selectDetail({ categoryId: "mixed", detailId: "12" });
+    assert.strictEqual(compareMapPage.mapId, "");
+    await compareMapPage.loadCategoryMaps(true);
+    assert.deepStrictEqual(compareMapPage.mapOptions.map((map) => map.id), ["200"]);
     console.log("Plans use regular visible achievements; current points and role overviews retain all tiers.");
 }
 run().catch((error) => { console.error(error); process.exitCode = 1; });

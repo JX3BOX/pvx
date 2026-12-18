@@ -690,6 +690,7 @@ export default {
                     tier: "Achievement Tier",
                     allStatuses: "All Statuses",
                     allMaps: "All Maps",
+                    mapLoadFailed: "Could not load maps. Reopen the dropdown to try again.",
                     schoolOnly: "My school can complete",
                     completableHiddenOnly: "Completable only",
                     map: "Map",

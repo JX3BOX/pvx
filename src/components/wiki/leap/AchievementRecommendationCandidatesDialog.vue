@@ -22,7 +22,7 @@ export default {
         difficultyState: { type: Object, default: () => ({}) },
         tagState: { type: Object, default: () => ({}) },
     },
-    emits: ["update:modelValue", "update:filters", "load-index", "retry-details", "retry-difficulty", "retry-tags", "add", "remove"],
+    emits: ["update:modelValue", "update:filters", "update:categories", "load-index", "retry-details", "retry-difficulty", "retry-tags", "add", "remove"],
     data() { return { emptySelection: new Set() }; },
     computed: {
         loadingMessage() {
@@ -66,7 +66,7 @@ export default {
             <el-cascader :model-value="filters.categories" :options="filterOptions.categories" :props="{ multiple: true, checkStrictly: true }"
                 popper-class="m-achievement-theme-popper m-leap-recommendation-category-popper" clearable filterable collapse-tags
                 :placeholder="$t('achievementRecommendation.filterCategories')"
-                @update:model-value="updateFilter('categories', $event)" @visible-change="$event && $emit('load-index')" />
+                @update:model-value="$emit('update:categories', $event)" @visible-change="$event && $emit('load-index')" />
             <el-select popper-class="m-achievement-theme-popper" :model-value="filters.mapIds" multiple clearable filterable collapse-tags :loading="filterIndexLoading"
                 :placeholder="$t('achievementRecommendation.filterMaps')"
                 @update:model-value="updateFilter('mapIds', $event)" @visible-change="$event && $emit('load-index')">

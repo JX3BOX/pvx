@@ -178,7 +178,13 @@ const achievementService = {
     getRoleGameAchievements: async () => ({ data: { data: {} } }),
     searchAchievements: async (params) => {
         calls.search.push(params);
-        return { data: { data: { achievements: [] } } };
+        if (params.scene !== "10") {
+            return { data: { data: { achievements: [], total: 0, per_page: 50 } } };
+        }
+        const achievements = params.page === 1
+            ? Array.from({ length: 50 }, (_, index) => ({ ID: index + 1, SceneID: 10 }))
+            : [{ ID: 51, SceneID: 10, SeriesAchievementList: [{ ID: 52, SceneID: 20 }] }];
+        return { data: { data: { achievements, total: 51, per_page: 50 } } };
     },
 };
 const teamService = {
@@ -754,13 +760,15 @@ const service = loadModule(
     assert.strictEqual(calls.achievementRecords.at(-1).client, "origin");
     await service.searchAchievementWorkbenchRecords({ keyword: "测试", client: "origin" });
     assert.deepStrictEqual(calls.search, [
-        { keyword: "测试", scene: "", general: 1, client: "origin", _no_page: 1, limit: 99999 },
+        { keyword: "测试", scene: "", general: 1, client: "origin", per: 50, page: 1 },
     ]);
 
-    await service.searchAchievementWorkbenchRecords({ keyword: " 五甲 ", mapId: "10", tier: "wujia" });
-    assert.deepStrictEqual(calls.search.at(-1), {
-        keyword: "五甲", scene: "10", general: 2, client: "std", _no_page: 1, limit: 99999,
-    }, "五甲搜索必须传 general=2，并保留地图条件");
+    const searchResults = await service.searchAchievementWorkbenchRecords({ keyword: " 五甲 ", mapId: "10", tier: "wujia" });
+    assert.deepStrictEqual(calls.search.slice(1), [1, 2].map((page) => ({
+        keyword: "五甲", scene: "10", general: 2, client: "std", per: 50, page,
+    })), "五甲搜索逐页保留档位、地图和关键词");
+    assert.strictEqual(searchResults.length, 51);
+    assert.strictEqual(searchResults.at(-1).id, "51", "保留第二页成就，排除其他地图的系列成就");
 
     const hiddenMetadata = Object.fromEntries(Array.from({ length: 65 }, (_, index) =>
         [String(2000 + index), { point: 20, general: 1, visible: false }]));

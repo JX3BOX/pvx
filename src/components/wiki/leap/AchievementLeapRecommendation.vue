@@ -13,6 +13,7 @@ import {
     filterAchievementRecommendationItems, enrichAchievementRecommendationRecords, achievementRecommendationFilterOptions,
     moveAchievementRecommendationItem, achievementRecommendationPlace,
     formatAchievementRecommendationDate, achievementRecommendationExclusions,
+    updateAchievementRecommendationCategories,
 } from "@/utils/achievementRecommendation";
 
 const emptyFilters = () => ({ keyword: "", mapIds: [], categories: [] });
@@ -122,7 +123,7 @@ export default {
         loadedCount() { return this.rows.length; },
         rows() { return this.hydrateRows(this.matchingRows); },
         filterOptions() {
-            return achievementRecommendationFilterOptions(this.indexedItems, this.maps);
+            return achievementRecommendationFilterOptions(this.indexedItems, this.maps, this.filters.categories);
         },
         visibleRows() {
             if (this.tab === "upcoming") return this.rows;
@@ -205,6 +206,9 @@ export default {
         if (typeof window !== "undefined") window.removeEventListener("resize", this.syncToolbarHeight);
     },
     methods: {
+        updateCategories(categories) {
+            this.filters = updateAchievementRecommendationCategories(this.indexedItems, this.filters, categories);
+        },
         syncToolbarHeight() {
             const height = this.$refs.toolbar?.offsetHeight;
             if (height) this.$el.style.setProperty("--recommendation-toolbar-height", `${height}px`);
@@ -601,9 +605,10 @@ export default {
                 </div>
             </template>
             <div class="m-server-recommendation__filters m-achievement-filter-toolbar">
-                <el-cascader v-model="filters.categories" :options="filterOptions.categories" :props="{ multiple: true, checkStrictly: true }"
+                <el-cascader :model-value="filters.categories" :options="filterOptions.categories" :props="{ multiple: true, checkStrictly: true }"
                     popper-class="m-achievement-theme-popper m-leap-recommendation-category-popper"
-                    clearable filterable collapse-tags @visible-change="($event) => $event && loadFilterIndex()" :placeholder="$t('achievementRecommendation.filterCategories')" />
+                    clearable filterable collapse-tags @update:model-value="updateCategories"
+                    @visible-change="($event) => $event && loadFilterIndex()" :placeholder="$t('achievementRecommendation.filterCategories')" />
                 <el-select popper-class="m-achievement-theme-popper" v-model="filters.mapIds" multiple clearable filterable collapse-tags :loading="filterIndexLoading"
                     @visible-change="($event) => $event && loadFilterIndex()" :placeholder="$t('achievementRecommendation.filterMaps')">
                     <el-option v-for="map in filterOptions.maps" :key="map.id" :value="map.id" :label="map.name" />
@@ -661,10 +666,10 @@ export default {
             :filter-index-loading="filterIndexLoading" :filter-index-error="filterIndexError"
             :waiting-for-index="hasFilters && !filterIndexReady"
             :detail-state="detailStates.candidates" :difficulty-state="difficultyStates.candidates" :tag-state="tagStates.candidates"
-            @load-index="loadFilterIndex" @retry-details="loadDetails('candidates')"
+            @update:categories="updateCategories" @load-index="loadFilterIndex" @retry-details="loadDetails('candidates')"
             @retry-difficulty="loadDifficulty('candidates')" @retry-tags="loadTags('candidates')"
             @add="requestAction('add', $event, 'candidates')" @remove="requestAction('remove', $event, 'candidates')" />
-        <AchievementLeapAddDialog v-model="addVisible" v-model:filters="filters" :metadata="metadata" :menus="menus" :maps="maps"
+        <AchievementLeapAddDialog v-model="addVisible" :metadata="metadata" :menus="menus" :maps="maps"
             :completed-ids="completedIds" :school-eligibility="schoolEligibility" :client="client"
             :dimensions="dimensions" :selected-ids="[...selectedIds]" :disabled="disabled || pointsMissing"
             @add="requestManualAdd" />

@@ -482,6 +482,7 @@ export default {
                     tier: "成就档位",
                     allStatuses: "全部状态",
                     allMaps: "全部地图",
+                    mapLoadFailed: "地图加载失败，请重新打开下拉菜单重试。",
                     schoolOnly: "只看本门派可做",
                     completableHiddenOnly: "只看可完成",
                     map: "地图",

@@ -145,11 +145,23 @@ async function main() {
     assert.strictEqual(view.pageIds.length, 1, "last-page items are reachable");
     view.filters.keyword = "描述关键字";
     assert.deepStrictEqual(view.pageIds, ["7"], "description search works and the page is clamped");
-    view.updateFilter("categories", [["1", "11"]]);
+    view.updateCategories([["1", "11"]]);
     assert.deepStrictEqual(view.emitted.at(-1)[1].categories, [["1", "11"]]);
     view.filters = { keyword: "", mapIds: [], categories: [["1", "11"]] };
     assert.ok(view.matching.every((record) => record.category.id === "1" && record.category.subId === "11"),
         "category filters preserve the candidate list contract");
+    const otherMap = { ...view.index[0], id: "999", mapIds: ["200"], category: { id: "2", subId: "22" } };
+    view.index = [...view.index, otherMap];
+    view.filters = { keyword: "描述关键字", mapIds: ["100", "200"], categories: [] };
+    view.updateCategories([["1", "11"]]);
+    assert.deepStrictEqual(view.emitted.at(-1)[1], {
+        keyword: "描述关键字", mapIds: ["100"], categories: [["1", "11"]],
+    });
+    view.filters = view.emitted.at(-1)[1];
+    assert.deepStrictEqual(view.filterOptions.maps.map((map) => map.id), ["100"]);
+    view.updateCategories([["1", "11"], ["2", "22"]]);
+    view.filters = view.emitted.at(-1)[1];
+    assert.deepStrictEqual(view.filterOptions.maps.map((map) => map.id), ["100", "200"], "地图选项取多选分类的并集");
     picker.add(records[0]);
     assert.strictEqual(picker.emitted.length, 0, "selected items cannot emit another addition");
     picker.add(records[79]);

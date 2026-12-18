@@ -11,6 +11,7 @@ import AchievementCompareRoleDialog from "@/components/wiki/compare/AchievementC
 import PvxActionButton from "@/components/design/PvxActionButton.vue";
 import PvxEmptyState from "@/components/design/PvxEmptyState.vue";
 import PvxSurface from "@/components/design/PvxSurface.vue";
+import achievementCategoryMaps from "@/mixins/achievement-category-maps";
 import {
     fetchAchievementWorkbenchCatalog,
     fetchAchievementWorkbenchDifficultyDimensions,
@@ -47,6 +48,7 @@ const MAX_COMPARE_ROLES = 4;
 
 export default {
     name: "AchievementComparePage",
+    mixins: [achievementCategoryMaps],
     components: {
         AchievementCompareAnalysis,
         AchievementCompareCategoryTree,
@@ -190,13 +192,13 @@ export default {
                 0
             );
         },
-        mapOptions() {
-            return [...this.maps]
-                .map((map) => ({
-                    ...map,
-                    label: map.regionName ? `${map.regionName} · ${map.name}` : map.name,
-                }))
-                .sort((left, right) => left.label.localeCompare(right.label));
+        categoryMapScope() {
+            const category = this.selectedDetail || this.selectedCategory;
+            if (!category) return null;
+            return {
+                key: JSON.stringify([this.activeCategoryId, this.activeDetailId]),
+                achievementIds: category.achievementIds,
+            };
         },
         filterOptions() {
             const commonSelected = this.selectedFilters.includes(COMMON_UNFINISHED_FILTER);
@@ -283,6 +285,7 @@ export default {
             this.currentRoleId = "";
             this.records = [];
             this.searchRecords = null;
+            this.categoryMapSceneIds = {};
             this.selectedFilters = [];
             this.activeCategoryId = "all";
             this.activeDetailId = "";
@@ -473,17 +476,18 @@ export default {
             await this.loadVisibleRecords();
         },
         async selectCategory(categoryId) {
-            this.activeCategoryId = String(categoryId);
-            this.activeDetailId = "";
-            this.page = 1;
-            await this.loadVisibleRecords();
-            await this.scrollToAchievementList();
+            await this.setCategoryScope(String(categoryId), "");
         },
         async selectDetail({ categoryId, detailId }) {
-            this.activeCategoryId = String(categoryId);
-            this.activeDetailId = String(detailId);
+            await this.setCategoryScope(String(categoryId), String(detailId));
+        },
+        async setCategoryScope(categoryId, detailId) {
+            const changed = categoryId !== this.activeCategoryId || detailId !== this.activeDetailId;
+            this.activeCategoryId = categoryId;
+            this.activeDetailId = detailId;
             this.page = 1;
-            await this.loadVisibleRecords();
+            if (changed && this.mapId) await this.runSearch({ mapId: "" });
+            else await this.loadVisibleRecords();
             await this.scrollToAchievementList();
         },
         async scrollToAchievementList() {
@@ -931,12 +935,14 @@ export default {
                                 :filter-options="filterOptions"
                                 :selected-filters="selectedFilters"
                                 :map-options="mapOptions"
+                                :map-loading="categoryMapsLoading"
                                 :map-id="mapId"
                                 :keyword="keyword"
                                 :loading="recordLoading || exporting"
                                 :can-export="canExport"
                                 @update:selected-filters="setSelectedFilters"
                                 @update:map-id="updateSearchField('mapId', $event)"
+                                @map-visible-change="loadCategoryMaps"
                                 @update:keyword="updateSearchField('keyword', $event)"
                                 @submit-search="runSearch"
                                 @reset-filters="resetCompareFilters"

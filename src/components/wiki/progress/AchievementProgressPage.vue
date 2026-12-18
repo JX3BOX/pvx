@@ -3,6 +3,7 @@ import AchievementHiddenList from "@/components/wiki/progress/AchievementHiddenL
 import AchievementCompareCategoryTree from "@/components/wiki/compare/AchievementCompareCategoryTree.vue";
 import User from "@jx3box/jx3box-common/js/user";
 import shorterColumnSticky from "@/directives/shorter-column-sticky";
+import achievementCategoryMaps from "@/mixins/achievement-category-maps";
 import { Loading, UserFilled, WarningFilled } from "@element-plus/icons-vue";
 import AchievementCategoryBoard from "@/components/wiki/progress/AchievementCategoryBoard.vue";
 import AchievementProgressFilters from "@/components/wiki/progress/AchievementProgressFilters.vue";
@@ -72,6 +73,7 @@ const HIDDEN_COMPLETABLE_TAG_ID = 44;
 
 export default {
     name: "AchievementProgressPage",
+    mixins: [achievementCategoryMaps],
     directives: { shorterColumnSticky },
     props: {
         hidden: { type: Boolean, default: false },
@@ -338,13 +340,12 @@ export default {
         resultTotal() {
             return this.searchMode ? this.filteredSearchRecords.length : this.filteredAchievementIds.length;
         },
-        mapOptions() {
-            return [...this.maps]
-                .map((map) => ({
-                    ...map,
-                    label: map.regionName ? `${map.regionName} · ${map.name}` : map.name,
-                }))
-                .sort((left, right) => left.label.localeCompare(right.label));
+        categoryMapScope() {
+            if (this.hidden || !this.selectedCategory) return null;
+            return {
+                key: `${this.filters.tier}:${this.selectedCategory.id}`,
+                achievementIds: this.selectedCategory.achievementIds,
+            };
         },
     },
     watch: {
@@ -391,6 +392,7 @@ export default {
             this.recordLoading = false;
             this.recordError = false;
             this.records = [];
+            this.categoryMapSceneIds = {};
             this.hiddenIndex = [];
             this.completableHiddenIds = [];
             this.completableFilterLoading = false;
@@ -753,13 +755,17 @@ export default {
             if (key === "completableOnly" && !this.isVip) return;
             if (this.isGuest && key === "completion" && value !== "all") return this.requireLogin();
             this.cancelDimensionSortRequest();
+            const categoryChanged = (key === "categoryId" && value !== this.filters.categoryId) ||
+                (key === "tier" && this.filters.categoryId !== "all");
+            const clearMap = !this.hidden && categoryChanged && this.filters.mapId;
             this.filters = {
                 ...this.filters,
                 [key]: value,
                 ...(key === "tier" ? { categoryId: "all" } : {}),
+                ...(clearMap ? { mapId: "" } : {}),
             };
             this.page = 1;
-            if (key === "tier" && (this.searchMode || this.recordLoading) && !this.hidden) {
+            if (!this.hidden && (clearMap || (key === "tier" && (this.searchMode || this.recordLoading)))) {
                 await this.runSearch();
                 return;
             }
@@ -1050,6 +1056,7 @@ export default {
                             :show-tier="false"
                             :show-sort="!hidden"
                             :map-options="mapOptions"
+                            :map-loading="categoryMapsLoading"
                             :tier="filters.tier"
                             :completion="filters.completion"
                             :show-completion="true"
@@ -1071,6 +1078,7 @@ export default {
                             @update:school-only="setListFilter('schoolOnly', $event)"
                             @update:completable-only="setListFilter('completableOnly', $event)"
                             @update:map-id="updateSearchField('mapId', $event)"
+                            @map-visible-change="loadCategoryMaps"
                             @update:sort="setListSort"
                             @update:keyword="updateSearchField('keyword', $event)"
                             @submit-search="runSearch"

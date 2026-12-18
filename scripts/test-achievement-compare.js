@@ -265,6 +265,7 @@ const page = loadModule(
         "@jx3box/jx3box-common/js/user": { isLogin: () => true },
         "xlsx": {},
         "@/utils/achievementCompare": compare,
+        "@/mixins/achievement-category-maps": {},
         "@/utils/achievementStatistics": statisticsModule,
         "@/utils/achievementWorkbench": workbenchModule,
         "@/utils/achievementProgress": progressModule,
