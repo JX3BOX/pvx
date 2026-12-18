@@ -1,19 +1,24 @@
 <template>
     <component
-        :is="drawer ? 'el-drawer' : 'el-dialog'"
-        :header-class="drawer ? 'm-exterior-drawer-header' : undefined"
-        v-bind="drawer ? { size: 'min(520px, 100vw)', direction: 'rtl' } : { width: 'min(520px, 94vw)' }"
+        :is="appThemeClass ? 'ExteriorAppBottomSheet' : drawer ? 'el-drawer' : 'el-dialog'"
+        v-bind="panelProps"
         :model-value="true"
         :title="row ? '编辑出售信息' : '发布出售信息'"
         append-to-body
         :before-close="beforeClose"
         @opened="prefillExterior"
     >
-        <form class="sale-form" @submit.prevent="submit">
+        <form
+            :id="appThemeClass ? 'market-app-sale-form' : undefined"
+            class="sale-form"
+            :class="{ 'is-app': appThemeClass }"
+            @submit.prevent="submit"
+        >
             <label class="wide"
                 ><span class="required-label">交易外观</span>
                 <MarketExteriorSelect
                     size="large"
+                    :popper-class="appUiClass"
                     :model-value="selectedItem"
                     :disabled="drawer && !!exteriorKey"
                     placeholder="搜索外观名称、别名或俗称"
@@ -24,7 +29,15 @@
             </label>
             <label class="wide"
                 >所在服务器
-                <el-select size="large" v-model="form.server" clearable filterable placeholder="不限区服" aria-label="所在服务器">
+                <el-select
+                    v-model="form.server"
+                    size="large"
+                    :popper-class="appUiClass"
+                    clearable
+                    filterable
+                    placeholder="不限区服"
+                    aria-label="所在服务器"
+                >
                     <el-option v-for="server in servers" :key="server" :value="server" :label="server" />
                 </el-select>
             </label>
@@ -52,13 +65,26 @@
                     :rows="3"
                     placeholder="可填写可联系时段、交付方式等信息"
             /></label>
-            <div class="form-actions wide">
+            <div v-if="!appThemeClass" class="form-actions wide">
                 <el-button size="large" :disabled="saving" @click="$emit('close')">取消</el-button>
                 <el-button size="large" type="primary" native-type="submit" :loading="saving" :disabled="!valid || saving">{{
                     row ? "保存修改" : "发布出售"
                 }}</el-button>
             </div>
         </form>
+        <template v-if="appThemeClass" #footer>
+            <el-button size="large" :disabled="saving" @click="$emit('close')">取消</el-button>
+            <el-button
+                size="large"
+                type="primary"
+                native-type="submit"
+                form="market-app-sale-form"
+                :loading="saving"
+                :disabled="!valid || saving"
+            >
+                {{ row ? "保存修改" : "发布出售" }}
+            </el-button>
+        </template>
     </component>
 </template>
 
@@ -66,12 +92,14 @@
 import { ElDialog, ElDrawer, ElMessage } from "element-plus";
 import servers from "@jx3box/jx3box-data/data/server/server_std.json";
 import { getTradableItem, saveSale } from "@/service/exterior-market";
+import ExteriorAppBottomSheet from "@/components/exterior/ExteriorAppBottomSheet.vue";
 import MarketExteriorSelect from "./MarketExteriorSelect.vue";
 
 export default {
     name: "MarketSaleForm",
-    components: { ElDialog, ElDrawer, MarketExteriorSelect },
+    components: { ElDialog, ElDrawer, ExteriorAppBottomSheet, MarketExteriorSelect },
     props: {
+        appThemeClass: { type: String, default: "" },
         drawer: Boolean,
         row: Object,
         exteriorKey: String,
@@ -102,6 +130,22 @@ export default {
         };
     },
     computed: {
+        appUiClass() {
+            return this.appThemeClass ? "m-market-app-ui " + this.appThemeClass : "";
+        },
+        panelProps() {
+            if (this.appThemeClass) {
+                return {
+                    class: this.appUiClass,
+                    "onUpdate:modelValue": (visible) => {
+                        if (!visible) this.beforeClose();
+                    },
+                };
+            }
+            return this.drawer
+                ? { size: "min(520px, 100vw)", direction: "rtl", headerClass: "m-exterior-drawer-header" }
+                : { width: "min(520px, 94vw)" };
+        },
         price() {
             return Number(this.form.price);
         },
@@ -140,7 +184,7 @@ export default {
         beforeClose(done) {
             if (!this.saving) {
                 this.$emit("close");
-                done();
+                done?.();
             }
         },
         selectItem(item) {
@@ -174,10 +218,13 @@ export default {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 18px 12px;
     --el-border-radius-base: @pvx-space-2;
-    --el-fill-color-blank: @pvx-surface-muted;
-    --el-border-color: @pvx-border;
-    --el-border-color-hover: @pvx-border-focus;
-    --el-color-primary: @pvx-primary;
+
+    &:not(.is-app) {
+        --el-fill-color-blank: @pvx-surface-muted;
+        --el-border-color: @pvx-border;
+        --el-border-color-hover: @pvx-border-focus;
+        --el-color-primary: @pvx-primary;
+    }
 
     :deep(.el-input__wrapper),
     :deep(.el-select__wrapper),
@@ -227,5 +274,30 @@ export default {
     display: flex;
     justify-content: flex-end;
     padding-top: 8px;
+}
+
+.sale-form.is-app {
+    gap: 14px 10px;
+    label {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 6px;
+    }
+    label, .contact-heading {
+        color: var(--ext-ink);
+        font-size: clamp(13px, calc(var(--ext-unit) * .84), 15px);
+        font-weight: 600;
+        line-height: 1.4;
+    }
+    .contact-heading small {
+        color: var(--ext-secondary);
+        font-size: 12px;
+    }
+    :deep(.el-input__wrapper), :deep(.el-select__wrapper) {
+        min-height: 44px;
+        padding-inline: 10px;
+    }
+    :deep(.el-input__inner), :deep(.el-select__input), :deep(.el-textarea__inner) {
+        font-size: 16px;
+    }
 }
 </style>

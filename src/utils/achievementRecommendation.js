@@ -172,13 +172,26 @@ export function moveAchievementRecommendationItem(groups, id, targetGroup, befor
     }).filter((group) => group.ids.length);
 }
 
+function matchesAchievementCategory(item, categories) {
+    return !categories.length || categories.some(([category, detail]) =>
+        item.category.id === category && (!detail || item.category.subId === detail));
+}
+
+function achievementRecommendationMapIds(items, categories) {
+    return new Set(items.filter((item) => matchesAchievementCategory(item, categories)).flatMap((item) => item.mapIds));
+}
+
+export function updateAchievementRecommendationCategories(items, filters, categories) {
+    const mapIds = achievementRecommendationMapIds(items, categories);
+    return { ...filters, categories, mapIds: filters.mapIds.filter((id) => mapIds.has(id)) };
+}
+
 export function filterAchievementRecommendationItems(items, filters) {
     const keyword = filters.keyword.trim().toLocaleLowerCase();
     const maps = new Set(filters.mapIds);
     return items.filter((item) => (!keyword || [item.name, item.shortDescription].filter(Boolean).join(" ").toLocaleLowerCase().includes(keyword)) &&
         (!maps.size || item.mapIds.some((id) => maps.has(id))) &&
-        (!filters.categories.length || filters.categories.some(([category, detail]) =>
-            item.category.id === category && (!detail || item.category.subId === detail))));
+        matchesAchievementCategory(item, filters.categories));
 }
 
 export function enrichAchievementRecommendationRecords(records, menus, maps) {
@@ -202,11 +215,10 @@ export function enrichAchievementRecommendationRecords(records, menus, maps) {
     });
 }
 
-export function achievementRecommendationFilterOptions(items, maps) {
+export function achievementRecommendationFilterOptions(items, maps, selectedCategories = []) {
     const categories = new Map();
-    const mapIds = new Set();
+    const mapNames = new Map(maps.map((map) => [String(map.id), map.name]));
     items.forEach((item) => {
-        item.mapIds.forEach((id) => mapIds.add(id));
         const category = item.category;
         if (!category.id) return;
         if (!categories.has(category.id)) categories.set(category.id, { value: category.id, label: category.name, children: [] });
@@ -217,7 +229,7 @@ export function achievementRecommendationFilterOptions(items, maps) {
     });
     return {
         categories: [...categories.values()].map((category) => category.children.length ? category : { value: category.value, label: category.label }),
-        maps: [...mapIds].map((id) => ({ id, name: maps.find((map) => String(map.id) === id)?.name || id })),
+        maps: [...achievementRecommendationMapIds(items, selectedCategories)].map((id) => ({ id, name: mapNames.get(id) || id })),
     };
 }
 

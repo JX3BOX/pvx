@@ -94,6 +94,7 @@ const progressPage = loadVueOptionsComponent(
     path.resolve(__dirname, "../src/components/wiki/progress/AchievementProgressPage.vue"),
     {
         "@/directives/shorter-column-sticky": "sticky-columns-test-module",
+        "@/mixins/achievement-category-maps": "achievement-component-test-module",
         "@jx3box/jx3box-common/js/user": "achievement-user-test-module",
         "@element-plus/icons-vue": "achievement-icons-test-module",
         "@/components/wiki/compare/AchievementCompareCategoryTree.vue": "achievement-component-test-module",

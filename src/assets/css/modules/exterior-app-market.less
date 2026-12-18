@@ -1,0 +1,222 @@
+// 选择器和弹层挂在 body 上，显式带上与黑市列表相同的 App 主题。
+.m-market-app-ui:is(.m-ext-app-light, .m-ext-app-dark) {
+    --el-bg-color: var(--ext-surface);
+    --el-fill-color-blank: var(--ext-surface);
+    --el-fill-color-light: var(--ext-muted);
+    --el-fill-color: var(--ext-muted);
+    --el-text-color-primary: var(--ext-ink);
+    --el-text-color-secondary: var(--ext-secondary);
+    --el-border-color: var(--ext-line);
+    --el-border-color-lighter: var(--ext-line);
+    --el-border-color-hover: var(--ext-selected-border);
+    --el-color-primary: var(--ext-accent);
+    --el-color-primary-light-9: var(--ext-tint);
+    --el-color-primary-light-5: var(--ext-selected-border);
+    --el-disabled-bg-color: var(--ext-muted);
+    --el-disabled-text-color: var(--ext-secondary);
+    --el-border-radius-base: 12px;
+
+    .el-radio-button {
+        --el-radio-button-checked-bg-color: var(--ext-confirm);
+        --el-radio-button-checked-border-color: var(--ext-confirm);
+        --el-radio-button-checked-text-color: var(--ext-confirm-ink);
+    }
+    .el-button.el-button--primary {
+        --el-button-bg-color: var(--ext-confirm);
+        --el-button-border-color: var(--ext-confirm);
+        --el-button-text-color: var(--ext-confirm-ink);
+        --el-button-hover-bg-color: var(--ext-confirm);
+        --el-button-hover-border-color: var(--ext-confirm);
+        --el-button-hover-text-color: var(--ext-confirm-ink);
+        --el-button-active-bg-color: var(--ext-confirm);
+        --el-button-active-border-color: var(--ext-confirm);
+        --el-button-active-text-color: var(--ext-confirm-ink);
+        --el-button-disabled-bg-color: var(--ext-muted);
+        --el-button-disabled-border-color: var(--ext-line);
+        --el-button-disabled-text-color: var(--ext-secondary);
+    }
+    .el-button:active { opacity: .8; }
+
+    &.el-popper {
+        max-width: calc(100vw - 24px);
+        .el-select-dropdown__item { height: 42px; padding-inline: 12px; line-height: 42px; }
+        .el-select-dropdown__list { max-width: calc(100vw - 26px); }
+        .option-category { max-width: 42%; overflow: hidden; text-overflow: ellipsis; }
+    }
+    &.el-message-box {
+        max-width: calc(100vw - 32px);
+        border-radius: 18px;
+        overflow-wrap: anywhere;
+    }
+}
+
+.el-drawer.m-market-app-ui {
+    max-height: 90vh;
+    max-height: 90dvh;
+    color: var(--ext-ink);
+    background: var(--ext-surface);
+    border-radius: 22px 22px 0 0;
+    .m-ext-app-bottom-sheet__heading h2 { font-size: clamp(15px, var(--ext-unit), 18px); }
+    .el-drawer__body {
+        min-height: 0;
+        padding: 10px 16px 18px;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+    .el-drawer__footer {
+        display: flex;
+        gap: 10px;
+        padding: 10px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+        border-top: 1px solid var(--ext-line);
+        .el-button { margin: 0; height: 44px; padding-inline: 20px; }
+        .el-button:last-child { flex: 1; }
+    }
+    .el-select, .el-input, .el-textarea { --el-fill-color-blank: var(--ext-muted); }
+    .market-filter-fields, .market-filter-fields label {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 16px;
+    }
+    .market-filter-fields label { gap: 6px; font-size: 14px; font-weight: 600; }
+    .el-select__wrapper { min-height: 44px; font-weight: 400; }
+    .el-select__input { font-size: 16px; }
+}
+
+.m-ext-list-page.m-ext-app-market.m-market-app-ui {
+    @unit: var(--ext-unit);
+    @body: clamp(13px, calc(@unit * .84), 15px);
+    @small: clamp(12px, calc(@unit * .76), 14px);
+    @tool: clamp(40px, calc(@unit * 2.5), 46px);
+    padding-bottom: calc(@unit * 2 + env(safe-area-inset-bottom, 0px));
+
+    .m-ext-toolbar { padding-block: calc(@unit * .65) calc(@unit * .45); }
+    .m-ext-toolbar__top {
+        grid-template-columns: @tool minmax(0, 1fr) @tool auto;
+        grid-template-areas: "back search filter publish" "domains domains domains domains";
+    }
+    &.has-app-header .m-ext-toolbar__top {
+        grid-template-columns: minmax(0, 1fr) @tool auto;
+        grid-template-areas: "search filter publish" "domains domains domains";
+    }
+    .u-ext-tool, .u-ext-filter, .m-ext-search-box .el-input__wrapper { height: @tool; }
+    .u-ext-tool svg, .u-ext-filter svg { width: 19px; height: 19px; }
+    .m-ext-search-box .el-input__inner { font-size: @body; }
+    .m-ext-search-box .el-input__inner::placeholder { color: var(--ext-secondary); font-size: @small; }
+    .market-publish, .market-risk, .market-filters button {
+        display: inline-flex;
+        justify-content: center;
+        align-items: center;
+        gap: 4px;
+        min-width: 0;
+        padding: 0 10px;
+        color: var(--ext-accent);
+        background: transparent;
+        border: 0;
+        font-size: @small;
+        font-weight: 600;
+        cursor: pointer;
+        svg { flex: none; width: 16px; height: 16px; }
+        &:active { opacity: .72; }
+    }
+    .market-publish {
+        grid-area: publish;
+        height: @tool;
+        border-radius: 16px;
+        background: var(--ext-confirm);
+        color: var(--ext-confirm-ink);
+        &:disabled { opacity: .6; }
+    }
+    .m-ext-domains .u-domain-tab, .market-risk {
+        flex: 1;
+        min-height: 36px;
+        padding-inline: 4px;
+        font-size: @small;
+        line-height: 1.25;
+        height: auto;
+    }
+    .market-risk { white-space: nowrap; flex: none; }
+    .m-ext-domains .u-domain-tab:not(.is-active):hover { background: var(--ext-surface); color: var(--ext-secondary); }
+    .market-filters {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
+        button {
+            max-width: 100%;
+            min-height: 34px;
+            border-radius: 12px;
+            background: var(--ext-tint);
+            span { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+        }
+        .compare { margin-inline-start: auto; background: var(--ext-surface); }
+    }
+    .c-pvx-section-header__title { font-size: @body; }
+    .u-count-pill, .m-ext-scroll-status { font-size: @small; }
+    .m-ext-scroll-status button { min-height: 44px; }
+    .m-ext-app-placeholder { min-height: 190px; align-items: start; }
+    .m-ext-app-placeholder span { align-self: start; margin-top: 12px; box-shadow: 0 26px var(--ext-muted), 0 52px var(--ext-muted); }
+
+    // 卖单与 Web 共用同一张卡片。App 固定为左图右文，操作区占整行。
+    .listing {
+        container-type: normal;
+        scroll-margin-top: 112px;
+        background: var(--ext-surface);
+        border-color: var(--ext-line);
+        border-radius: calc(@unit * .94);
+        box-shadow: 0 1px 3px rgba(15, 23, 42, .04);
+        .listing-main {
+            --inset: clamp(10px, calc(@unit * .76), 14px);
+            grid-template-columns: clamp(76px, calc(@unit * 5.75), 104px) minmax(0, 1fr);
+            gap: 8px var(--inset);
+            box-sizing: border-box;
+            padding: var(--inset);
+        }
+        .portrait {
+            min-height: 76px;
+            aspect-ratio: 1;
+            align-self: center;
+            border: 1px solid var(--ext-line);
+            border-radius: calc(@unit * .66);
+        }
+        .m-ext-empty-cover { gap: 4px; font-size: 11px; text-align: center; img { width: 44%; } }
+        .item { padding: 0; background: transparent; gap: 5px; }
+        h2 { margin-bottom: 5px; color: var(--ext-ink); font-size: clamp(14px, calc(@unit * .94), 17px); }
+        h2 a:hover { color: var(--ext-accent); }
+        .details { gap: 4px 7px; color: var(--ext-secondary); font-size: @small; }
+        .details b, .seller b { color: var(--ext-ink); }
+        .details .server, .seller .el-avatar { color: var(--ext-accent); background: var(--ext-tint); }
+        .price { color: var(--ext-accent); font-size: clamp(18px, calc(@unit * 1.25), 23px); }
+        .note { margin: 0; padding: 8px 10px; background: var(--ext-muted); border-radius: 10px; color: var(--ext-ink); font-size: @body; line-height: 1.5; }
+        .foot { margin: 0; padding: 0; gap: 8px; }
+        .seller, .report { color: var(--ext-secondary); font-size: @small; }
+        .seller .identity { display: grid; gap: 2px; }
+        .seller b { font-size: @body; }
+        .actions {
+            padding-top: 8px;
+            border-color: var(--ext-line);
+            gap: 6px;
+            .el-button {
+                min-width: 0;
+                min-height: 40px;
+                padding: 0 7px;
+                border-radius: 12px;
+                font-size: @small;
+            }
+            .el-icon + span { margin-inline-start: 4px; }
+        }
+    }
+    &.m-ext-app-dark .status-tag {
+        --el-tag-text-color: var(--ext-secondary);
+        --el-tag-bg-color: var(--ext-muted);
+        --el-tag-border-color: var(--ext-line);
+        &.el-tag--success { --el-tag-text-color: #63d8b2; }
+    }
+    @media (max-width: 370px) {
+        .market-publish svg, .listing .actions .el-icon { display: none; }
+        .listing .actions .el-icon + span { margin-inline-start: 0; }
+    }
+    @media (min-width: 740px) {
+        .m-ext-grid { grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); }
+        .c-pvx-empty-state { grid-column: 1 / -1; }
+    }
+}

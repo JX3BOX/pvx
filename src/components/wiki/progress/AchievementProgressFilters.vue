@@ -17,6 +17,7 @@ export default {
             type: Array,
             default: () => [],
         },
+        mapLoading: { type: Boolean, default: false },
         categoryId: {
             type: String,
             default: "all",
@@ -100,6 +101,7 @@ export default {
         "update:completable-only",
         "update:school-only",
         "update:map-id",
+        "map-visible-change",
         "update:sort",
         "update:keyword",
         "submit-search",
@@ -175,10 +177,12 @@ export default {
             <el-select popper-class="m-achievement-theme-popper"
                 v-if="showMap"
                 :model-value="mapSelectValue"
+                :loading="mapLoading"
                 class="u-progress-filter is-map"
                 filterable
                 :aria-label="$t('pages.wiki.overview.ui.workbench.map')"
                 @change="changeMap"
+                @visible-change="$emit('map-visible-change', $event)"
             >
                 <el-option value="all" :label="$t('pages.wiki.overview.ui.workbench.allMaps')" />
                 <el-option v-for="map in mapOptions" :key="map.id" :value="map.id" :label="map.label" />

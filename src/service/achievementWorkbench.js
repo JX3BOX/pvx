@@ -490,16 +490,23 @@ export async function searchAchievementWorkbenchRecords({
     metadata = {},
     completedIds = [],
 } = {}) {
-    const response = await searchAchievements({
+    const params = {
         keyword: String(keyword || "").trim(),
         scene: mapId || "",
         general: tier === "wujia" ? 2 : 1,
         client,
-        _no_page: 1,
-        limit: 99999,
-    });
-    const records = flattenAchievementRecords(response.data?.data?.achievements || []);
-    return normalizeAchievementWorkbenchRecords(records, { metadata, completedIds });
+        per: 50,
+    };
+    const response = await searchAchievements({ ...params, page: 1 });
+    const { achievements, total, per_page: pageSize } = response.data.data;
+    const rows = [...achievements];
+    for (let page = 2; page <= Math.ceil(total / pageSize); page += 1) {
+        const next = await searchAchievements({ ...params, page });
+        rows.push(...next.data.data.achievements);
+    }
+
+    const records = normalizeAchievementWorkbenchRecords(flattenAchievementRecords(rows), { metadata, completedIds });
+    return mapId ? records.filter((record) => record.map.sceneId === String(mapId)) : records;
 }
 
 export async function fetchAchievementWorkbenchMaps(client = "std") {

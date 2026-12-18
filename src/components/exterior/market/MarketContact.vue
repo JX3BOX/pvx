@@ -88,9 +88,6 @@ export default {
         return { CopyDocument, Lock, risks: {}, localNotice: null };
     },
     computed: {
-        isApp() {
-            return this.$route.query.__env === "app";
-        },
         notice() {
             const html = this.disclaimer === undefined ? this.localNotice : this.disclaimer;
             if (!html) return { summary: html, details: "" };

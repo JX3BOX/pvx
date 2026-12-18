@@ -21,6 +21,7 @@ export default {
             type: Array,
             default: () => [],
         },
+        mapLoading: { type: Boolean, default: false },
         mapId: {
             type: String,
             default: "",
@@ -45,6 +46,7 @@ export default {
     emits: [
         "update:selected-filters",
         "update:map-id",
+        "map-visible-change",
         "update:keyword",
         "submit-search",
         "reset-filters",
@@ -95,11 +97,13 @@ export default {
 
             <el-select
                 :model-value="mapSelectValue"
+                :loading="mapLoading"
                 class="u-compare-map-filter"
                 popper-class="m-achievement-theme-popper m-achievement-compare-map-popper"
                 filterable
                 :aria-label="$t('pages.wiki.compare.ui.map.label')"
                 @change="changeMap"
+                @visible-change="$emit('map-visible-change', $event)"
             >
                 <el-option value="all" :label="$t('pages.wiki.compare.ui.map.all')" />
                 <el-option v-for="map in mapOptions" :key="map.id" :value="map.id" :label="map.label" />

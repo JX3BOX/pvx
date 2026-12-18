@@ -15,7 +15,6 @@ export default {
     components: { AchievementSelectionBrowser },
     props: {
         modelValue: { type: Boolean, default: false },
-        filters: { type: Object, default: null },
         metadata: { type: Object, default: () => ({}) },
         menus: { type: Object, default: () => ({}) },
         maps: { type: Array, default: () => [] },
@@ -26,7 +25,7 @@ export default {
         selectedIds: { type: Array, default: () => [] },
         disabled: { type: Boolean, default: false },
     },
-    emits: ["update:modelValue", "update:filters", "add"],
+    emits: ["update:modelValue", "add"],
     data() {
         return {
             index: [],
@@ -45,13 +44,6 @@ export default {
         };
     },
     computed: {
-        selectionFilters: {
-            get() { return this.filters || this.localFilters; },
-            set(value) {
-                this.localFilters = value;
-                this.$emit("update:filters", value);
-            },
-        },
         visibleMetadata() {
             return Object.fromEntries(
                 Object.entries(this.metadata).filter(([, item]) => item?.visible === true)
@@ -256,7 +248,7 @@ export default {
         <p class="m-candidates-hint">{{ $t("achievementRecommendation.addAchievementsHint") }}</p>
         <AchievementSelectionBrowser
             v-if="modelValue"
-            v-model:filters="selectionFilters"
+            v-model:filters="localFilters"
             :index="index"
             :records="records"
             :maps="maps"

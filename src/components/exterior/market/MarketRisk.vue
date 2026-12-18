@@ -3,6 +3,8 @@
         :model-value="true"
         title="交易避雷"
         class="m-market-risk-dialog"
+        :class="isApp ? ['m-market-app-ui', appThemeClass] : ''"
+        :align-center="isApp"
         width="min(480px, calc(100vw - 32px))"
         append-to-body
         @close="$emit('close')"
@@ -53,9 +55,11 @@
 <script>
 import { InfoFilled, Lock, User } from "@element-plus/icons-vue";
 import { lookupRisk } from "@/service/exterior-market";
+import appThemeOptions from "@/views/exterior/shared/app-theme-options";
 
 export default {
     name: "MarketRisk",
+    mixins: [appThemeOptions],
     components: { InfoFilled, Lock, User },
     props: { initialType: { type: String, default: "qq" }, initialAccount: { type: String, default: "" } },
     emits: ["close"],
@@ -115,7 +119,7 @@ export default {
 :global(.m-market-risk-dialog.el-dialog) {
     --el-dialog-border-radius: @pvx-radius-card;
     --el-dialog-padding-primary: 22px;
-    --el-color-primary: @pvx-primary;
+    --el-color-primary: var(--ext-accent, @pvx-primary);
 }
 
 .risk-title {
@@ -124,7 +128,7 @@ export default {
     gap: @pvx-space-2;
     margin: 0;
     padding-right: 28px;
-    color: @pvx-text-primary;
+    color: var(--ext-ink, @pvx-text-primary);
     font-weight: 650;
 }
 .risk-title-icon {
@@ -134,8 +138,8 @@ export default {
     width: 38px;
     height: 38px;
     border-radius: @pvx-radius-small;
-    background: @pvx-primary-soft;
-    color: @pvx-primary;
+    background: var(--ext-tint, @pvx-primary-soft);
+    color: var(--ext-accent, @pvx-primary);
 }
 .risk-form {
     display: grid;
@@ -143,9 +147,9 @@ export default {
     align-items: center;
     gap: @pvx-space-1;
     padding: @pvx-space-2;
-    border: 1px solid @pvx-border;
+    border: 1px solid var(--ext-line, @pvx-border);
     border-radius: @pvx-radius-control;
-    background: @pvx-surface-muted;
+    background: var(--ext-muted, @pvx-surface-muted);
 }
 .risk-types {
     justify-self: start;
@@ -174,7 +178,7 @@ export default {
 .risk-reason,
 .risk-summary {
     margin: 6px 0 0;
-    color: @pvx-text-regular;
+    color: var(--ext-ink, @pvx-text-regular);
     line-height: 1.6;
     white-space: pre-wrap;
 }
@@ -186,12 +190,47 @@ export default {
     align-items: flex-start;
     gap: @pvx-space-1;
     margin: @pvx-space-3 0 0;
-    color: @pvx-text-secondary;
+    color: var(--ext-secondary, @pvx-text-secondary);
     line-height: 1.6;
     font-size: 13px;
     .el-icon {
         flex: none;
         margin-top: 3px;
+    }
+}
+</style>
+
+<style lang="less">
+.el-dialog.m-market-risk-dialog.m-market-app-ui {
+    --el-dialog-padding-primary: var(--ext-unit);
+    --el-dialog-border-radius: calc(var(--ext-unit) * 1.2);
+    display: flex;
+    flex-direction: column;
+    max-height: 94vh;
+    max-height: 94dvh;
+
+    .el-dialog__body { overflow-y: auto; overscroll-behavior: contain; }
+    .el-dialog__headerbtn { top: 8px; right: 6px; }
+    .risk-title { padding: 0; font-size: clamp(15px, calc(var(--ext-unit) * 1.06), 18px); }
+    .risk-title-icon { width: 32px; height: 32px; }
+    .risk-form { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+    .risk-types { width: 100%; }
+    .el-radio-button { flex: 1; }
+    .el-radio-button__inner { width: 100%; padding-block: 12px; }
+    .risk-fields .el-button { min-width: 60px; }
+    .risk-fields .el-input, .risk-fields .el-button { height: 40px; }
+    .el-alert {
+        --el-alert-padding: 12px;
+        --el-alert-icon-large-size: 20px;
+        --el-alert-title-with-description-font-size: 14px;
+        --el-alert-bg-color: var(--ext-muted);
+        --el-color-info: var(--ext-secondary);
+        --el-color-warning: #a95b06;
+        --el-color-error: #b42318;
+    }
+    &.m-ext-app-dark .el-alert {
+        --el-color-warning: #fedaa3;
+        --el-color-error: #ff928b;
     }
 }
 </style>

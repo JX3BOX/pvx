@@ -222,6 +222,7 @@ const categoryTemplate = parse(fs.readFileSync(path.join(root, "src/components/w
 categorySelector.render = new Function("Vue", compile(categoryTemplate, { mode: "function", prefixIdentifiers: true }).code)(vue);
 const workspace = load("src/components/wiki/leap/AchievementLeapRecommendationWorkspace.vue", {
     "@element-plus/icons-vue": {}, "./AchievementLeapRecommendation.vue": panel,
+    "@jx3box/jx3box-common/js/utils": { showSchoolIcon: () => "" },
     "./AchievementRecommendationCategories.vue": categorySelector,
     "@/utils/achievementRecommendation": utils,
 }).default;
@@ -1375,7 +1376,9 @@ async function main() {
     assert.deepStrictEqual(filterVm.filterOptions, fullOptions, "options remain global when results are narrowed");
     filterVm.filters = { ...noFilters, mapIds: ["200"] };
     assert.deepStrictEqual(filterVm.matchingRows.map((row) => row.id), ["9", "5"], "map search returns matches from every group in one list");
-    filterVm.filters = { ...noFilters, categories: [["11", "112"]] };
+    filterVm.updateCategories([["11", "112"]]);
+    assert.deepStrictEqual(filterVm.filters.mapIds, []);
+    assert.deepStrictEqual(filterVm.filterOptions.maps.map((map) => map.id), ["100"]);
     assert.deepStrictEqual(filterVm.matchingRows.map((row) => row.id), ["2"]);
     assert.strictEqual(filterVm.selection.items.length, 3, "filters do not change the saved plan");
     filterVm.filters.keyword = "none";

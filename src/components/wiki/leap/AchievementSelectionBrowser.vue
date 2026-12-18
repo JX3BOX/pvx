@@ -5,6 +5,7 @@ import responsivePagination from "@/mixins/responsive-pagination";
 import {
     achievementRecommendationFilterOptions,
     filterAchievementRecommendationItems,
+    updateAchievementRecommendationCategories,
 } from "@/utils/achievementRecommendation";
 
 export default {
@@ -28,7 +29,7 @@ export default {
     },
     computed: {
         filterOptions() {
-            return achievementRecommendationFilterOptions(this.index, this.maps);
+            return achievementRecommendationFilterOptions(this.index, this.maps, this.filters.categories);
         },
         matching() {
             return filterAchievementRecommendationItems(this.index, this.filters);
@@ -72,6 +73,9 @@ export default {
         updateFilter(key, value) {
             this.$emit("update:filters", { ...this.filters, [key]: value });
         },
+        updateCategories(categories) {
+            this.$emit("update:filters", updateAchievementRecommendationCategories(this.index, this.filters, categories));
+        },
         changePage(page) {
             this.page = page;
             this.scrollToList();
@@ -97,7 +101,7 @@ export default {
             <el-cascader :model-value="filters.categories" :options="filterOptions.categories"
                 :props="{ multiple: true, checkStrictly: true }" popper-class="m-achievement-theme-popper m-leap-recommendation-category-popper"
                 clearable filterable collapse-tags :placeholder="$t('achievementRecommendation.filterCategories')"
-                @update:model-value="updateFilter('categories', $event)" />
+                @update:model-value="updateCategories" />
             <el-select popper-class="m-achievement-theme-popper" :model-value="filters.mapIds" multiple clearable filterable collapse-tags
                 :placeholder="$t('achievementRecommendation.filterMaps')"
                 @update:model-value="updateFilter('mapIds', $event)">

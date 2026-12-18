@@ -151,6 +151,7 @@
 </template>
 
 <script>
+import appScrollOptions from "./shared/app-scroll-options";
 import appThemeOptions from "./shared/app-theme-options";
 import { ArrowLeft, MoreFilled, Search } from "@element-plus/icons-vue";
 import ExteriorAppSheet from "@/components/exterior/ExteriorAppSheet.vue";
@@ -164,39 +165,25 @@ import pageOptions from "./shared/list-options";
 export default {
     name: "ExteriorAppList",
     components: { ArrowLeft, ExteriorAppSheet, ExteriorCard, ExteriorStarDrawer, MoreFilled, PvxEmptyState, PvxSectionHeader, PvxSurface, Search },
-    mixins: [pageOptions, appThemeOptions],
+    mixins: [pageOptions, appThemeOptions, appScrollOptions],
     data() {
-        return { sheetMode: "filter", pullOrigin: null, pullDistance: 0, pullThreshold: 64 };
+        return { sheetMode: "filter" };
+    },
+    computed: {
+        pullBlocked() {
+            return this.filterOpen || this.activeDrawer;
+        },
     },
     watch: {
         filters() {
             window.scrollTo(0, 0);
         },
     },
-    activated() {
-        if (this.moreButton) this.observeMore(this.moreButton);
-    },
-    deactivated() {
-        this.cancelPull();
-        this.moreObserver?.disconnect();
-    },
-    beforeUnmount() {
-        this.moreObserver?.disconnect();
-    },
     methods: {
         openSheetDestination(destination) {
             if (destination === "house") return this.$router.push({ name: "exterior-house" });
             if (destination === "studio") return this.enterFittingRoom();
             this.openStarDrawer(destination);
-        },
-        goAppBack() {
-            if (window.parent !== window) {
-                window.parent.postMessage({ type: "jx3box:webview-close" }, "*");
-            } else if (window.history.length > 1) {
-                this.$router.back();
-            } else {
-                window.location.assign("/pvx/");
-            }
         },
         openAppMore() {
             this.sheetMode = "more";
@@ -207,49 +194,11 @@ export default {
             this.beginFilterEdit();
             this.filterOpen = true;
         },
-        startPull(event) {
-            if (window.scrollY > 0 || this.filterOpen || this.activeDrawer || this.refreshing || event.touches.length !== 1) return;
-            const { clientX, clientY } = event.touches[0];
-            this.pullOrigin = { x: clientX, y: clientY };
-        },
-        movePull(event) {
-            if (!this.pullOrigin) return;
-            const { clientX, clientY } = event.touches[0];
-            const dy = clientY - this.pullOrigin.y;
-            if (event.touches.length !== 1 || dy < 0 || Math.abs(clientX - this.pullOrigin.x) > dy || window.scrollY > 0) {
-                this.cancelPull();
-                return;
-            }
-            if (dy && event.cancelable) event.preventDefault();
-            this.pullDistance = Math.min(100, dy);
-        },
-        finishPull() {
-            const shouldRefresh = this.pullDistance >= this.pullThreshold;
-            this.cancelPull();
-            if (shouldRefresh) this.refreshCatalog();
-        },
-        cancelPull() {
-            this.pullOrigin = null;
-            this.pullDistance = 0;
-        },
         refreshCatalog() {
             if (this.refreshing) return;
             if (!this.categories.length) this.loadCategories();
             this.loadTotal();
             return this.loadList(1, "refresh");
-        },
-        observeMore(button) {
-            this.moreButton = button;
-            if (!button) {
-                this.moreObserver?.disconnect();
-                return;
-            }
-            if (!this.moreObserver && typeof IntersectionObserver !== "undefined") {
-                this.moreObserver = new IntersectionObserver(([entry]) => {
-                    if (entry.isIntersecting && entry.target === this.moreButton && entry.target.isConnected) this.loadMore();
-                }, { rootMargin: "0px 0px 120px" });
-            }
-            this.moreObserver?.observe(button);
         },
         loadMore() {
             if (this.loading || this.nextCursor === null) return;

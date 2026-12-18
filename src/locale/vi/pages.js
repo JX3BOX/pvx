@@ -687,6 +687,7 @@ export default {
                     tier: "Bậc thành tựu",
                     allStatuses: "Tất cả trạng thái",
                     allMaps: "Tất cả bản đồ",
+                    mapLoadFailed: "Không thể tải bản đồ. Hãy mở lại danh sách để thử lại.",
                     schoolOnly: "Môn phái của tôi có thể làm",
                     completableHiddenOnly: "Chỉ có thể hoàn thành",
                     map: "Bản đồ",

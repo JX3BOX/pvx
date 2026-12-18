@@ -14,7 +14,7 @@ export default {
         async showPublishRequirements(state, reason) {
             const login = state === "login";
             const verify = state === "verify";
-            const theme = this.$route.query.__env === "app" ? this.appThemeClass : "";
+            const theme = this.isApp ? this.appThemeClass : "";
             const action = await ElMessageBox.confirm(
                 h(PublishRequirements, { state, reason, authUrl }), "黑市发布条件", {
                     customClass: "m-market-requirements " + theme,
