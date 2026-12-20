@@ -31,6 +31,7 @@
                     class="market-select"
                     aria-label="选择外观"
                     show-ranking
+                    allow-wbl
                     clearable
                     remote-show-suffix
                     :popper-style="{ width: 'min(480px, calc(100vw - 32px))' }"

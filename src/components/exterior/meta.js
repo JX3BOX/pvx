@@ -11,6 +11,7 @@ for (const group of ["domains", "bodyTypes", "labels", "schools"]) {
     }
 }
 labelKeys.set(exteriorZh.tradableYes, "exterior.tradableYes");
+labelKeys.set(exteriorZh.wblTradableYes, "exterior.wblTradableYes");
 
 export function localizedExteriorLabel(t, label) {
     const key = labelKeys.get(label);
@@ -110,6 +111,7 @@ export const PLAYER_TAG_META = {
     out_of_print: { label: "已绝版", tone: "rose" },
     limited: { label: "限定", tone: "amber" },
     tradable_item: { label: "可交易", tone: "emerald" },
+    wbl_tradable: { label: "可上楼", tone: "teal" },
     shop: { label: "商城", tone: "indigo" },
     collectible: { label: "可收集", tone: "sky" },
     owned_only: { label: "专属展示", tone: "slate" },
@@ -485,6 +487,14 @@ export function getPlayerTags(item) {
         if (!meta || seen.has(meta.label)) continue;
         seen.add(meta.label);
         badges.push({ key: `game:${tag}`, label: meta.label, tone: meta.tone });
+    }
+    if (item.tradable_item && !seen.has(PLAYER_TAG_META.tradable_item.label)) {
+        seen.add(PLAYER_TAG_META.tradable_item.label);
+        badges.push({ key: "game:tradable_item", label: PLAYER_TAG_META.tradable_item.label, tone: "emerald" });
+    }
+    if (item.wbl_tradable && !seen.has(PLAYER_TAG_META.wbl_tradable.label)) {
+        seen.add(PLAYER_TAG_META.wbl_tradable.label);
+        badges.push({ key: "game:wbl_tradable", label: PLAYER_TAG_META.wbl_tradable.label, tone: "teal" });
     }
     for (const tag of item.community_tags || []) {
         const label = String(tag || "").trim();

@@ -97,6 +97,11 @@ export default {
         background: #ecfdf5;
     }
 
+    &.is-teal {
+        color: #0f766e;
+        background: #f0fdfa;
+    }
+
     &.is-indigo {
         color: #4338ca;
         background: #eef2ff;

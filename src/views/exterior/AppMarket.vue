@@ -146,6 +146,7 @@
                     <MarketExteriorSelect
                         v-model="draftExterior"
                         show-ranking
+                        allow-wbl
                         fit-input-width
                         clearable
                         remote-show-suffix

@@ -7,6 +7,15 @@
                 <el-button v-if="localPreview && item.tradable_item" round size="small" @click="showUnverifiedRequirements">
                     限制预览
                 </el-button>
+                <el-button
+                    v-if="item.tradable_item || item.wbl_tradable"
+                    plain
+                    round
+                    size="small"
+                    @click="showCompare = true"
+                >
+                    <el-icon class="el-icon--left"><TrendCharts /></el-icon>比价
+                </el-button>
                 <el-button v-if="item.tradable_item" type="primary" round size="small" :loading="checking" @click="openPublish">
                     <el-icon class="el-icon--left"><Plus /></el-icon>发布
                 </el-button>
@@ -56,6 +65,11 @@
             @saved="afterSave"
         />
         <MarketContact v-if="contact" :key="contact.id" :contact="contact" @close="contact = null" />
+        <MarketCompare
+            v-if="showCompare"
+            :initial-item="saleItem"
+            @close="showCompare = false"
+        />
         <el-pagination
             v-if="total > limit"
             :current-page="page"
@@ -71,25 +85,51 @@
 </template>
 
 <script>
+import { defineAsyncComponent } from "vue";
 import { ElMessage } from "element-plus";
 import publishAccess from "./market/publish-access";
 import MarketSaleForm from "./market/MarketSaleForm.vue";
 import dayjs from "dayjs";
 import { showAvatar } from "@jx3box/jx3box-common/js/utils";
-import { ChatDotRound, Plus, Warning, ShoppingBag } from "@element-plus/icons-vue";
+import { ChatDotRound, Plus, TrendCharts, Warning, ShoppingBag } from "@element-plus/icons-vue";
 import PvxEmptyState from "@/components/design/PvxEmptyState.vue";
 import PvxSectionHeader from "@/components/design/PvxSectionHeader.vue";
 import PvxSurface from "@/components/design/PvxSurface.vue";
 import MarketContact from "./market/MarketContact.vue";
 import { exteriorOption, reportUrl, searchMarket } from "@/service/exterior-market";
 
+const MarketCompare = defineAsyncComponent(() => import("./market/MarketCompare.vue"));
+
 export default {
     name: "ExteriorSales",
     mixins: [publishAccess],
-    components: { MarketSaleForm, MarketContact, ChatDotRound, Plus, Warning, ShoppingBag, PvxEmptyState, PvxSectionHeader, PvxSurface },
+    components: {
+        MarketSaleForm,
+        MarketContact,
+        MarketCompare,
+        ChatDotRound,
+        Plus,
+        TrendCharts,
+        Warning,
+        ShoppingBag,
+        PvxEmptyState,
+        PvxSectionHeader,
+        PvxSurface,
+    },
     props: { item: { type: Object, required: true } },
     data() {
-        return { checking: false, showForm: false, contact: null, rows: [], total: 0, page: 1, limit: 6, loading: false, failed: false };
+        return {
+            checking: false,
+            showForm: false,
+            showCompare: false,
+            contact: null,
+            rows: [],
+            total: 0,
+            page: 1,
+            limit: 6,
+            loading: false,
+            failed: false,
+        };
     },
     computed: {
         localPreview() {

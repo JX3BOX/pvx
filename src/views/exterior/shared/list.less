@@ -166,7 +166,12 @@
         font-weight: 700;
     }
 
-    .el-radio-group { gap: @pvx-space-2; }
+    .el-radio-group,
+    .m-ext-filter-toggles {
+        display: flex;
+        flex-wrap: wrap;
+        gap: @pvx-space-2;
+    }
     .el-radio-button .el-radio-button__inner,
     .u-ext-filter-toggle {
         min-width: 88px;

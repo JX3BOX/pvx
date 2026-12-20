@@ -81,17 +81,14 @@ export default {
             if (tags.includes("out_of_print")) return { label: this.$t("exterior.labels.discontinued"), tone: "rose" };
             if (tags.includes("limited")) return { label: this.$t("exterior.labels.limited"), tone: "amber" };
             if (this.item.tradable_item) return { label: this.$t("exterior.tradableYes"), tone: "emerald" };
+            if (this.item.wbl_tradable) return { label: this.$t("exterior.wblTradableYes"), tone: "teal" };
             return null;
         },
         appTags() {
             if (!this.isAppList) return [];
-            const tags = getPlayerTags(this.item).map((tag) =>
+            return getPlayerTags(this.item).map((tag) =>
                 tag.key.startsWith("game:") ? { ...tag, label: localizedExteriorLabel(this.$t, tag.label) } : tag
             );
-            if (this.item.tradable_item && !tags.some(({ key }) => key === "game:tradable_item")) {
-                tags.push({ key: "game:tradable_item", label: this.$t("exterior.tradableYes"), tone: "emerald" });
-            }
-            return tags;
         },
         primaryAlias() {
             const aliases = this.item.aliases || [];
@@ -179,6 +176,11 @@ export default {
     &.is-emerald {
         color: #047857;
         background: rgba(236, 253, 245, 0.92);
+    }
+
+    &.is-teal {
+        color: #0f766e;
+        background: rgba(240, 253, 250, 0.92);
     }
 }
 

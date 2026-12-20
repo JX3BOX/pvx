@@ -90,9 +90,44 @@ export function exteriorOption(item) {
         name: item.name,
         aliases: item.aliases || [],
         tradable: item.tradable_item === undefined ? undefined : Boolean(item.tradable_item),
+        wblTradable: item.wbl_tradable === undefined ? undefined : Boolean(item.wbl_tradable),
         category: item.slot === "BackCloak" ? "披风" : DOMAIN_META[item.domain]?.label,
         image: pickExteriorCover(item.images) || (item.icon_id ? iconLink(item.icon_id, "std") : ""),
     };
+}
+
+/** 读取魔盒黑市与万宝楼真实行情比价数据（单位：人民币元，需登录）。 */
+export async function getExteriorMarketCompare(key, { days = 180 } = {}, signal) {
+    const cleanKey = String(key ?? "").trim();
+    if (!cleanKey) throw new Error("缺少外观标识");
+    if (!User.isLogin()) {
+        const err = new Error("请先登录后查看外观比价");
+        err.needLogin = true;
+        err.status = 401;
+        throw err;
+    }
+    try {
+        const { data } = await $cms({ mute: true }).get(
+            `/api/cms/pvx/exterior/${encodeURIComponent(cleanKey)}/market/compare`,
+            { params: { days }, signal }
+        );
+        return unpack(data);
+    } catch (err) {
+        if (err?.name === "CanceledError" || err?.name === "AbortError" || err?.code === "ERR_CANCELED") {
+            throw err;
+        }
+        const status = err?.response?.status ?? err?.status;
+        if (status === 401) {
+            const authErr = new Error("登录状态已失效，请重新登录后查看外观比价");
+            authErr.needLogin = true;
+            authErr.status = 401;
+            throw authErr;
+        }
+        const msg = err?.response?.data?.msg ?? err?.data?.msg ?? err?.message;
+        const wrapped = new Error(msg || "获取外观比价数据失败，请稍后重试");
+        wrapped.status = status;
+        throw wrapped;
+    }
 }
 
 export async function getTradableItem(key, signal) {

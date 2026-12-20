@@ -174,6 +174,8 @@ export default {
     tradeStatus: "交易状态",
     tradableYes: "可交易",
     tradableNo: "不可交易",
+    wblTradableYes: "可上楼",
+    wblTradableNo: "不可上楼",
     aliases: "常用俗称",
     variants: "各体型名称",
     containingOutfits: "所属套装",

@@ -16,13 +16,13 @@
             :key="item.exteriorKey"
             :value="item.exteriorKey"
             :label="item.name"
-            :disabled="item.tradable !== true"
+            :disabled="!isSelectable(item)"
         >
             <span class="market-exterior-option">
                 <span class="option-name">{{ item.name }}</span>
                 <small v-if="item.aliases?.length" class="option-aliases">{{ item.aliases.join(" / ") }}</small>
-                <small v-if="item.tradable !== true || item.category" class="option-category">
-                    {{ item.tradable === false ? "不可交易" : item.tradable === true ? item.category : "交易状态未确认" }}
+                <small v-if="!isSelectable(item) || item.category" class="option-category">
+                    {{ optionStatusText(item) }}
                 </small>
             </span>
         </el-option>
@@ -38,6 +38,7 @@ export default {
         modelValue: Object,
         placeholder: { type: String, default: "选择外观" },
         showRanking: Boolean,
+        allowWbl: Boolean,
     },
     emits: ["update:modelValue"],
     data() {
@@ -99,13 +100,24 @@ export default {
                 if (request === this.request) this.loading = false;
             }
         },
+        isSelectable(item) {
+            if (!item) return false;
+            return item.tradable === true || (this.allowWbl && item.wblTradable === true);
+        },
+        optionStatusText(item) {
+            if (this.isSelectable(item)) {
+                return item.tradable !== true && item.wblTradable === true ? "仅可上楼" : item.category;
+            }
+            if (item.tradable === false && (!this.allowWbl || item.wblTradable === false)) return "不可交易";
+            return "交易状态未确认";
+        },
         selectItem(key) {
             if (!key) {
                 this.$emit("update:modelValue", null);
                 return;
             }
             const item = this.options.find((option) => option.exteriorKey === key);
-            if (item?.tradable === true) this.$emit("update:modelValue", item);
+            if (this.isSelectable(item)) this.$emit("update:modelValue", item);
         },
     },
 };

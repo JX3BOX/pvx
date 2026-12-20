@@ -166,6 +166,8 @@ export default {
     tradeStatus: "Trạng thái giao dịch",
     tradableYes: "Có thể giao dịch",
     tradableNo: "Không thể giao dịch",
+    wblTradableYes: "Lên Vạn Bảo Lâu",
+    wblTradableNo: "Không lên Vạn Bảo Lâu",
     aliases: "Biệt danh",
     variants: "Tên theo thể hình",
     containingOutfits: "Bộ trang phục chứa vật phẩm",

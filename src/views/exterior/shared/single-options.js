@@ -21,6 +21,7 @@ export default {
             detailLoading: true,
             detailRequest: 0,
             controller: null,
+            redirectedCanonicalKeys: new Set(),
         };
     },
     computed: {
@@ -86,9 +87,23 @@ export default {
                     this.linkedShowcasePost = post;
                     id = post.meta_1;
                 }
-                const item = await getExteriorsDetail(id, controller.signal);
+                let item = await getExteriorsDetail(id, controller.signal);
                 if (request !== this.detailRequest || controller.signal.aborted) return;
+                if (item?.canonical_key && item.canonical_key !== item.key) {
+                    if (!this.showId && this.detailId === item.key && !this.redirectedCanonicalKeys.has(item.canonical_key)) {
+                        this.redirectedCanonicalKeys.add(item.key);
+                        await this.$router.replace({
+                            name: "exterior-list",
+                            query: { ...this.$route.query, id: item.canonical_key },
+                        });
+                        return;
+                    }
+                    const canonicalItem = await getExteriorsDetail(item.canonical_key, controller.signal).catch(() => null);
+                    if (request !== this.detailRequest || controller.signal.aborted) return;
+                    if (canonicalItem) item = canonicalItem;
+                }
                 if (item) {
+                    this.redirectedCanonicalKeys.clear();
                     const { exteriorModelPreviewKey } = this.$router.options.history.state;
                     this.requestedMode = exteriorModelPreviewKey === item.key ? "model" : "image";
                     this.detail = item;

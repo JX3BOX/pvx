@@ -214,8 +214,8 @@ export default {
         },
         selectExterior(item) {
             if (!item) return this.clearItem();
-            if (item.tradable !== true) return;
-            this.preparedExterior = item;
+            if (item.tradable !== true && item.wblTradable !== true) return;
+            this.preparedExterior = item.tradable === true ? item : null;
             const query = { ...this.$route.query, item: item.exteriorKey, itemName: item.name };
             delete query.sale;
             this.$router.replace({ query });

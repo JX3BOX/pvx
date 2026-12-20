@@ -20,6 +20,7 @@ export default {
             pageSize: PAGE_SIZE,
             rankingPreviewVisible: true,
             tradableOnly: false,
+            wblTradableOnly: false,
             filterOpen: false,
             refreshing: false,
             refreshError: "",
@@ -27,6 +28,7 @@ export default {
             draftRole: null,
             draftCategory: "",
             draftTradableOnly: false,
+            draftWblTradableOnly: false,
             bodyTypes: BODY_TYPES,
             starDrawers: ["favorites", "ranking"],
             categories: [],
@@ -117,8 +119,9 @@ export default {
                     ? undefined
                     : this.category || (this.subcategories.length === 1 ? this.subcategories[0].key : undefined);
             return {
-                limit: this.tradableOnly ? 100 : this.pageSize,
+                limit: this.pageSize,
                 tradable: this.tradableOnly ? 1 : undefined,
+                wbl_tradable: this.wblTradableOnly ? 1 : undefined,
                 domain: category ? undefined : this.domain || undefined,
                 category,
                 school: this.selectedSubcategory?.school,
@@ -174,11 +177,13 @@ export default {
             this.draftRole = this.selectedRole;
             this.draftCategory = this.category;
             this.draftTradableOnly = this.tradableOnly;
+            this.draftWblTradableOnly = this.wblTradableOnly;
         },
         resetFilterEdit() {
             this.draftRole = this.defaultRole;
             this.draftCategory = "";
             this.draftTradableOnly = false;
+            this.draftWblTradableOnly = false;
         },
         applyFilterEdit(category = this.category) {
             if (this.draftRole !== this.selectedRole) {
@@ -186,6 +191,7 @@ export default {
             }
             this.category = category;
             this.tradableOnly = this.draftTradableOnly;
+            this.wblTradableOnly = this.draftWblTradableOnly;
             this.filterOpen = false;
         },
         selectDomain(domain) {
@@ -206,6 +212,7 @@ export default {
         },
         resetFilters() {
             this.tradableOnly = false;
+            this.wblTradableOnly = false;
             this.searchInput = "";
             this.keyword = "";
             this.domain = "";
@@ -231,13 +238,14 @@ export default {
             }
         },
         async loadTotal() {
-            // 当前目录服务尚未按交易标记计数。
-            if (this.tradableOnly) return;
             this.countRequest?.abort();
             const request = (this.countRequest = new AbortController());
-            const { domain, category, school, keyword } = this.filters;
+            const { domain, category, school, keyword, tradable, wbl_tradable } = this.filters;
             try {
-                const { total } = await getExteriorCount({ domain, category, school, keyword }, request.signal);
+                const { total } = await getExteriorCount(
+                    { domain, category, school, keyword, tradable, wbl_tradable },
+                    request.signal
+                );
                 if (!request.signal.aborted) this.total = total;
             } catch (error) {
                 if (!request.signal.aborted) console.warn("Failed to load exterior count", error.message);
@@ -284,7 +292,7 @@ export default {
                 };
                 const result = await getExteriorsList(params, controller.signal);
                 const { nextCursor } = result;
-                const list = this.tradableOnly ? result.list.filter(item => item.tradable_item) : result.list;
+                const list = result.list || [];
                 if (request !== this.listRequest || controller.signal.aborted) return;
                 if (targetPage === 1 && nextCursor === null) {
                     this.total = list.length;

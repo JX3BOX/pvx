@@ -187,9 +187,18 @@
 
                     <div class="u-fact-card">
                         <span class="u-fact-label">{{ $t("exterior.tradable") }}</span>
-                        <span class="u-fact-val" :class="item.tradable_item ? 'is-good' : 'is-muted'">
-                            {{ item.tradable_item ? $t("exterior.tradableYes") : $t("exterior.tradableNo") }}
-                        </span>
+                        <div class="u-fact-trade-tags">
+                            <span class="u-fact-val" :class="item.tradable_item ? 'is-good' : 'is-muted'">
+                                {{ item.tradable_item ? $t("exterior.tradableYes") : $t("exterior.tradableNo") }}
+                            </span>
+                            <span
+                                v-if="item.wbl_tradable !== undefined"
+                                class="u-fact-val"
+                                :class="item.wbl_tradable ? 'is-wbl' : 'is-muted'"
+                            >
+                                {{ item.wbl_tradable ? $t("exterior.wblTradableYes") : $t("exterior.wblTradableNo") }}
+                            </span>
+                        </div>
                     </div>
                 </div>
 

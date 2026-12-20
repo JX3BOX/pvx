@@ -166,6 +166,8 @@ export default {
     tradeStatus: "Trade Status",
     tradableYes: "Tradable",
     tradableNo: "Not tradable",
+    wblTradableYes: "Wanbaolou",
+    wblTradableNo: "Not on Wanbaolou",
     aliases: "Nicknames",
     variants: "Body Type Names",
     containingOutfits: "Related sets",

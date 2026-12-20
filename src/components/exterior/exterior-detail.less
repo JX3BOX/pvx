@@ -380,9 +380,27 @@
             color: #059669;
         }
 
+        &.is-wbl {
+            color: #0f766e;
+        }
+
         &.is-muted {
             font-weight: 500;
             color: @pvx-text-secondary;
+        }
+    }
+
+    .u-fact-trade-tags {
+        display: inline-flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 4px 10px;
+
+        .u-fact-val + .u-fact-val::before {
+            content: "·";
+            margin-right: 10px;
+            color: @pvx-text-muted;
+            font-weight: 400;
         }
     }
 
