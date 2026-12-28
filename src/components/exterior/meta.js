@@ -467,6 +467,21 @@ export function formatExteriorPrice(price, t, locale) {
     return price.duration_days ? t("exterior.priceDuration", { price: value, days: price.duration_days }) : value;
 }
 
+export function formatExteriorUseRewardsBadge(useRewards, t, locale) {
+    if (!useRewards) return "";
+    const fmt = (val) => Number(val).toLocaleString(locale);
+    if (useRewards.is_choice) {
+        const min = Number(useRewards.min || 0);
+        const max = Number(useRewards.max || 0);
+        if (max <= 0) return "";
+        return min === max
+            ? t("exterior.useRewardsChoiceSingle", { points: fmt(max) })
+            : t("exterior.useRewardsChoiceRange", { min: fmt(min), max: fmt(max) });
+    }
+    const total = Number(useRewards.total || 0);
+    return total > 0 ? t("exterior.useRewardsBadge", { points: fmt(total) }) : "";
+}
+
 export function parseExteriorDescription(text) {
     if (!text) return "";
     if (text.startsWith("<Text>")) {

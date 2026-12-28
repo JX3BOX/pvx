@@ -349,7 +349,7 @@
     gap: 10px;
 
     @media (min-width: (@phone + 1px)) and (max-width: @ipad-y) {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
     }
 
     .u-fact-card {
@@ -384,10 +384,28 @@
             color: #0f766e;
         }
 
+        &.is-reward {
+            color: #b45309;
+        }
+
         &.is-muted {
             font-weight: 500;
             color: @pvx-text-secondary;
         }
+    }
+
+    .u-fact-reward-wrap {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 2px;
+        text-align: right;
+    }
+
+    .u-fact-sub {
+        font-size: 11px;
+        color: @pvx-text-secondary;
+        line-height: 1.3;
     }
 
     .u-fact-trade-tags {
@@ -427,6 +445,88 @@
     .u-box-label {
         font-size: 12px;
         font-weight: 600;
+        color: @pvx-text-secondary;
+    }
+}
+
+.m-ext-rewards-box {
+    .m-reward-list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+    }
+
+    .u-reward-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 6px 10px;
+        border-radius: 9px;
+        background: @pvx-surface;
+        border: 1px solid @pvx-border-light;
+        font-size: 13px;
+    }
+
+    .u-reward-name {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        color: @pvx-text-primary;
+        font-weight: 500;
+        text-decoration: none;
+
+        &.is-link:hover {
+            color: @pvx-primary;
+        }
+    }
+
+    .u-reward-val {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        flex-shrink: 0;
+    }
+
+    .u-reward-mult {
+        padding: 1px 6px;
+        border-radius: @pvx-radius-pill;
+        background: #fef3c7;
+        color: #b45309;
+        font-size: 11px;
+        font-weight: 600;
+    }
+
+    .u-reward-pts {
+        color: #b45309;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .u-reward-total {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding-top: 6px;
+        border-top: 1px dashed @pvx-border;
+        font-size: 12px;
+        color: @pvx-text-secondary;
+
+        strong {
+            font-size: 14px;
+            color: #b45309;
+            font-variant-numeric: tabular-nums;
+        }
+    }
+
+    .u-reward-hint {
+        margin: 2px 0 0;
+        font-size: 12px;
+        line-height: 1.5;
         color: @pvx-text-secondary;
     }
 }

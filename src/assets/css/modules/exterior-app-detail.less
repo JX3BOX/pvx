@@ -321,7 +321,21 @@
     .u-fact-val, .m-ext-desc-box .u-desc-text {
         color: var(--ext-ink);
     }
-    .m-ext-facts .u-price-val, .m-ext-facts .u-fact-val.is-good { color: var(--ext-accent); }
+    .m-ext-facts .u-price-val, .m-ext-facts .u-fact-val.is-good, .m-ext-facts .u-fact-val.is-reward { color: var(--ext-accent); }
+    .m-ext-facts .u-fact-sub { color: var(--ext-secondary); font-size: @detail-caption; }
+    .m-ext-rewards-box {
+        .u-reward-row {
+            border-color: var(--ext-line);
+            background: var(--ext-muted);
+            font-size: @detail-text;
+        }
+        .u-reward-name { color: var(--ext-ink); }
+        .u-reward-mult { background: var(--ext-tint); color: var(--ext-accent); font-size: @detail-tag; }
+        .u-reward-pts, .u-reward-total strong { color: var(--ext-accent); }
+        .u-reward-total { border-color: var(--ext-line); color: var(--ext-secondary); font-size: @detail-caption; }
+        .u-reward-hint { color: var(--ext-secondary); font-size: @detail-caption; }
+    }
+    .u-rel-info .u-rel-reward { background: var(--ext-tint); color: var(--ext-accent); font-size: @detail-tag; }
     .m-variant-list .u-variant-role { color: var(--ext-accent); background: var(--ext-tint); }
     .m-variant-list .u-variant-item + .u-variant-item { border-color: var(--ext-line); }
 

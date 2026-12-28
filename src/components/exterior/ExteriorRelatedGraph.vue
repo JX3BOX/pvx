@@ -68,6 +68,7 @@
                                 <span v-if="node.key === exteriorKey" class="u-current-pill">{{ $t('exteriorPreview.current') }}</span>
                                 <span v-else-if="node.slot && slotLabels[node.slot]">{{ localizedExteriorLabel($t, slotLabels[node.slot]) }}</span>
                                 <span v-else>{{ group.label }}</span>
+                                <span v-if="nodeRewardsText(node)" class="u-rel-reward">{{ nodeRewardsText(node) }}</span>
                             </span>
                         </div>
                     </router-link>
@@ -102,6 +103,7 @@
                             <span class="u-rel-meta">
                                 <span v-if="node.key === exteriorKey" class="u-current-pill">{{ $t('exteriorPreview.current') }}</span>
                                 <span v-else>{{ slotLabels[node.slot] ? localizedExteriorLabel($t, slotLabels[node.slot]) : $t('exterior.domains.part') }}</span>
+                                <span v-if="nodeRewardsText(node)" class="u-rel-reward">{{ nodeRewardsText(node) }}</span>
                             </span>
                         </div>
                     </router-link>
@@ -180,6 +182,7 @@ import {
     EDGE_COLORS,
     RELATION_LABELS,
     SLOT_LABELS,
+    formatExteriorUseRewardsBadge,
     pickExteriorCover,
     resolveExteriorAssetUrl,
 } from "./meta";
@@ -403,6 +406,9 @@ export default {
     },
     methods: {
         localizedExteriorLabel,
+        nodeRewardsText(node) {
+            return formatExteriorUseRewardsBadge(node?.use_rewards, this.$t, this.$i18n.locale);
+        },
         nodeThumb(node) {
             if (node.covers && typeof node.covers === "object") {
                 const picked = pickExteriorCover({ cover: node.covers }, this.preferredRole);
@@ -652,6 +658,7 @@ export default {
                                 bg: "#f1f5f9",
                             };
                             const isCurrent = node.key === this.exteriorKey;
+                            const rewardBadge = this.nodeRewardsText(node);
                             return `
                                 <div style="display:flex;gap:10px;align-items:center;min-width:170px;max-width:260px;">
                                     ${
@@ -670,6 +677,13 @@ export default {
                                         };color:${meta.color};font-size:11px;font-weight:600;">${escapeHtml(
                                 localizedExteriorLabel(this.$t, meta.label)
                             )}</span>
+                                        ${
+                                            rewardBadge
+                                                ? `<span style="display:inline-block;margin-top:4px;margin-left:4px;padding:1px 7px;border-radius:999px;background:#fef3c7;color:#b45309;font-size:11px;font-weight:600;">${escapeHtml(
+                                                      rewardBadge
+                                                  )}</span>`
+                                                : ""
+                                        }
                                         <div style="margin-top:5px;font-size:11px;color:${
                                             isCurrent ? "#4f46e5" : "#64748b"
                                         };">${isCurrent ? this.$t('exteriorPreview.current') : this.$t('exteriorPreview.viewNode')}</div>
@@ -886,8 +900,23 @@ export default {
     }
 
     .u-rel-meta {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 4px 6px;
         font-size: 11px;
         color: @pvx-text-secondary;
+    }
+
+    .u-rel-reward {
+        display: inline-block;
+        padding: 1px 6px;
+        border-radius: @pvx-radius-pill;
+        background: #fef3c7;
+        color: #b45309;
+        font-size: 11px;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
     }
 
     .u-current-pill {
