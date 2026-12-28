@@ -1,10 +1,11 @@
 import { ElMessage } from "element-plus";
 import User from "@jx3box/jx3box-common/js/user";
 import { createWorkerPreview } from "@jx3box/jx3box-exterior/worker";
+import { mallSettings } from "@/components/exterior/mall-settings";
 import { extractStudioGraphRelations } from "@/components/exterior/studio/StudioItemHoverPopover.vue";
 import { expressionLabel, petPoseLabel } from "@/components/exterior/studio/studio-labels";
 import { STUDIO_MENU, STUDIO_SKYBOXES } from "@/components/exterior/studio/studio-menu";
-import { localizedExteriorLabel, BODY_LABEL_MAP, BODY_TYPES, DOMAIN_META, pickExteriorCover } from "@/components/exterior/meta";
+import { localizedExteriorLabel, BODY_LABEL_MAP, BODY_TYPES, DOMAIN_META, EXTERIOR_QUALITIES, pickExteriorCover } from "@/components/exterior/meta";
 import {
     getCachedUserVerifyStatus,
     getCharacterBaseModel,
@@ -79,6 +80,7 @@ function calcProgressPercent(p, base = 8) {
 }
 
 export default {
+    mixins: [mallSettings((vm) => vm.preview)],
     data() {
         const routeRole = Number(this.$route.query.role);
         const initRole = VALID_ROLES.includes(routeRole) ? routeRole : null;
@@ -125,7 +127,8 @@ export default {
             locomotion: "idle",
             playing: true,
             weaponStance: "unsheathed",
-            quality: loadStoredValue(QUALITY_STORAGE_KEY, "auto", ["auto", "high", "medium", "low"]),
+            qualityLevels: EXTERIOR_QUALITIES,
+            quality: loadStoredValue(QUALITY_STORAGE_KEY, "auto", EXTERIOR_QUALITIES),
             skybox: loadStoredValue(
                 BG_STORAGE_KEY,
                 "pavilion",
@@ -797,6 +800,9 @@ export default {
                         const opts = {
                             modelUrl: useDirectWear ? directMeshItems[0].modelUrl : baseUrl,
                             quality: this.quality,
+                            preserveHighlights: true,
+                            mallLighting: this.mallLighting,
+                            meshCloth: true,
                             view: this.activeView,
                             playing: this.playing,
                             transparent: true,
@@ -872,6 +878,8 @@ export default {
                     await this.rehydrateEquippedOnBase();
                 }
 
+                await this.syncMallSettings();
+                if (seq !== this.stageSeq) return;
                 this.$refs.bodyEditorRef?.refreshControls?.();
                 this.$refs.faceEditorRef?.refreshControls?.();
             } catch (err) {
@@ -1074,6 +1082,7 @@ export default {
             const { partNames, keptItems } = this.computeResolvedPartNames(candidateItems);
             await this.preview.setParts(partNames, { onProgress });
             this.equippedItems = keptItems;
+            await this.syncMallSettings();
         },
         async onWearRelatedItem(item) {
             return this.onToggleCatalogItem(item);

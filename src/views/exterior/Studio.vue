@@ -328,11 +328,26 @@
                                                     :teleported="false"
                                                     @change="onQualityChange"
                                                 >
-                                                    <el-option :label="$t('exteriorStudio.auto')" value="auto" />
-                                                    <el-option :label="$t('exteriorStudio.high')" value="high" />
-                                                    <el-option :label="$t('exteriorStudio.medium')" value="medium" />
-                                                    <el-option :label="$t('exteriorStudio.low')" value="low" />
+                                                    <el-option
+                                                        v-for="level in qualityLevels"
+                                                        :key="level"
+                                                        :label="$t('exteriorStudio.' + level)"
+                                                        :value="level"
+                                                    />
                                                 </el-select>
+                                            </div>
+                                            <div v-if="stageReady && mallLightingModes.length" class="m-stage-more__setting">
+                                                <label for="studio-stage-light">{{ $t("exteriorStudio.mallLighting") }}</label>
+                                                <el-select id="studio-stage-light" v-model="mallLighting" size="small" class="u-stage-select"
+                                                    :teleported="false" :disabled="stageLoading" @change="changeMallLighting">
+                                                    <el-option v-for="mode in mallLightingModes" :key="mode" :value="mode"
+                                                        :label="$t('exteriorStudio.lightModes.' + mode)" />
+                                                </el-select>
+                                            </div>
+                                            <div v-if="stageReady && canToggleHairAccessories" class="m-stage-more__setting">
+                                                <label for="studio-stage-hair">{{ $t("exteriorStudio.hairAccessories") }}</label>
+                                                <el-switch id="studio-stage-hair" v-model="hairAccessoriesVisible"
+                                                    :disabled="stageLoading" @change="changeHairAccessories" />
                                             </div>
                                         </div>
                                     </section>
