@@ -209,6 +209,7 @@ module.exports = {
                 // 全局注入，用于 JS 或其他代码中
                 __VUE_PROD_HYDRATION_MISMATCH_DETAILS__: false,
                 __EXTERIOR_QUALITIES__: JSON.stringify(exteriorQualities()),
+                __EXTERIOR_DEV_GALLERY__: process.env.BUILD_PREVIEW === "1" && process.env.NODE_ENV === "development",
             }),
         ],
     },
