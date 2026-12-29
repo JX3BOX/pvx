@@ -6,15 +6,21 @@ on:
 jobs:
     # 临时任务，只读未发布附件。GitHub 要求草稿读取者有推送权限，故单独运行，不检出和执行仓库代码。
     stage-gallery:
-        if: github.repository == 'JX3BOX/pvx' && github.ref == 'refs/heads/dev'
+        if: github.repository == 'JX3BOX/pvx' && github.ref == 'refs/heads/dev' && contains(github.event.head_commit.message, '[gallery-only]')
         runs-on: ubuntu-latest
-        timeout-minutes: 10
+        timeout-minutes: 40
+        strategy:
+            fail-fast: false
+            max-parallel: 4
+            matrix:
+                outfit: [outfit_4379, outfit_4377, outfit_2394, outfit_4101, outfit_4382, outfit_4383, outfit_2134, outfit_3589]
         permissions:
             contents: write
         steps:
             - name: Verify gallery archive
               env:
                   GH_TOKEN: ${{ github.token }}
+                  OUTFIT: ${{ matrix.outfit }}
               run: |
                   set -euo pipefail
                   file="$RUNNER_TEMP/gallery-8a41d7af63cf8ed0.zip"
@@ -22,8 +28,8 @@ jobs:
                   echo "a304f99975361ee57aaafc8dbf7ee8862014fb74a778d5851f9b7d0e32b72c91  $file" | sha256sum -c -
                   dest="pvx/exterior-gallery/8a41d7af63cf8ed0"
                   mkdir -p "$dest"
-                  unzip -q "$file" -d "$dest"
-                  test "$(find "$dest" -type f -name '*.webp' | wc -l)" -eq 48
+                  unzip -q "$file" "$OUTFIT/*.webp" -d "$dest"
+                  test "$(find "$dest" -type f -name '*.webp' | wc -l)" -eq 6
             - name: GrayEnv gallery
               uses: appleboy/scp-action@8a92fcdb1eb4ffbf538b2fa286739760aac8a95b # v0.1.4
               with:
@@ -35,7 +41,7 @@ jobs:
                   timeout: 600s
                   command_timeout: 600s
     build-and-deploy:
-        needs: stage-gallery
+        if: "!contains(github.event.head_commit.message, '[gallery-only]')"
         runs-on: ubuntu-latest
         permissions:
             contents: read
