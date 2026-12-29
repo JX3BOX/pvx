@@ -4,7 +4,42 @@ on:
         branches:
             - dev
 jobs:
+    # 临时任务，只读未发布附件。GitHub 要求草稿读取者有推送权限，故单独运行，不检出和执行仓库代码。
+    stage-gallery:
+        if: github.repository == 'JX3BOX/pvx' && github.ref == 'refs/heads/dev'
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        permissions:
+            contents: write
+        steps:
+            - name: Verify gallery archive
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: |
+                  set -euo pipefail
+                  file="$RUNNER_TEMP/gallery-8a41d7af63cf8ed0.zip"
+                  gh api 'repos/JX3BOX/pvx/releases/assets/966228434' -H 'Accept: application/octet-stream' > "$file"
+                  echo "a304f99975361ee57aaafc8dbf7ee8862014fb74a778d5851f9b7d0e32b72c91  $file" | sha256sum -c -
+                  unzip -q "$file" -d gallery
+                  test "$(find gallery -type f -name '*.webp' | wc -l)" -eq 48
+            - name: Upload gallery to test directory
+              env:
+                  DEPLOY_HOST: ${{ secrets.HOST_NANJING2 }}
+                  DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+                  DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
+              run: |
+                  set -euo pipefail
+                  umask 077
+                  ssh-keyscan -T 15 -t ecdsa "$DEPLOY_HOST" > "$RUNNER_TEMP/dev_hosts" 2>/dev/null
+                  ssh-keygen -lf "$RUNNER_TEMP/dev_hosts" | grep -qF 'SHA256:ofHx9SKu2CQOhRmt1D438lS3G7XzWSTh4KTxBiDImbw'
+                  eval "$(ssh-agent -s)" >/dev/null
+                  trap 'ssh-agent -k >/dev/null' EXIT
+                  printf '%s\n' "$DEPLOY_KEY" | tr -d '\r' | ssh-add -q -
+                  unset DEPLOY_KEY
+                  tar -C gallery -czf - . | ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$RUNNER_TEMP/dev_hosts" "$DEPLOY_USER@$DEPLOY_HOST" \
+                      'set -eu; cd /www/wwwroot/jx3box/test/pvx; test "$(pwd -P)" = /www/wwwroot/jx3box/test/pvx; umask 022; mkdir -p exterior-gallery/8a41d7af63cf8ed0; cd exterior-gallery/8a41d7af63cf8ed0; test "$(pwd -P)" = /www/wwwroot/jx3box/test/pvx/exterior-gallery/8a41d7af63cf8ed0; tar --no-same-owner -xzf -; test "$(find . -name "*.webp" -type f | wc -l)" -eq 48'
     build-and-deploy:
+        needs: stage-gallery
         runs-on: ubuntu-latest
         permissions:
             contents: read
@@ -18,19 +53,6 @@ jobs:
               uses: actions/setup-node@v4
               with:
                   node-version: ${{ matrix.node-version }}
-
-            # 一次性将已核对的摄影原图写入测试目录，图片不进入 Git 和正式构建。
-            - name: Stage PVX dev gallery
-              env:
-                  GH_TOKEN: ${{ github.token }}
-              run: |
-                  set -euo pipefail
-                  file="$RUNNER_TEMP/gallery-8a41d7af63cf8ed0.zip"
-                  gh api 'repos/JX3BOX/pvx/releases/assets/966228434' -H 'Accept: application/octet-stream' > "$file"
-                  echo "a304f99975361ee57aaafc8dbf7ee8862014fb74a778d5851f9b7d0e32b72c91  $file" | sha256sum -c -
-                  dest="public/exterior-gallery/8a41d7af63cf8ed0"
-                  unzip -q "$file" -d "$dest"
-                  test "$(find "$dest" -type f -name '*.webp' | wc -l)" -eq 48
 
             - name: Install && Build
               env:
