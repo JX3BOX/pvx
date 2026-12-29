@@ -3,6 +3,9 @@ import jx3box from "@jx3box/jx3box-common/data/jx3box.json";
 import { extractTextContent } from "@jx3box/jx3box-common/js/utils";
 import exteriorZh from "@/locale/zh-CN/exterior";
 
+// 详情、试衣间和本地偏好共用构建时读到的 SDK 档位。
+export const EXTERIOR_QUALITIES = Object.freeze(__EXTERIOR_QUALITIES__);
+
 // 分类接口和模型配置以中文标签标识选项，只在展示时转换。
 const labelKeys = new Map();
 for (const group of ["domains", "bodyTypes", "labels", "schools"]) {

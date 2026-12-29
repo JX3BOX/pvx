@@ -1,14 +1,14 @@
 // 外观大全状态管理：持久化用户偏好展示体型、3D 画质与试穿舞台背景，未手动选择体型时自动跟随账号默认游戏角色体型。
 import { createStore } from "vuex";
 import { jx3ClientType } from "@jx3box/jx3box-common/js/utils";
-import { normalizeBodyType } from "@/components/exterior/meta";
+import { EXTERIOR_QUALITIES, normalizeBodyType } from "@/components/exterior/meta";
 import { getDefaultUserBodyType } from "@/service/exterior";
 
 const ROLE_STORAGE_KEY = "pvx_exterior_preferred_role";
 const QUALITY_STORAGE_KEY = "pvx_exterior_3d_quality";
 const STAGE_BG_STORAGE_KEY = "pvx_exterior_3d_bg";
 
-const VALID_QUALITIES = new Set(["auto", "high", "medium", "low"]);
+const VALID_QUALITIES = new Set(EXTERIOR_QUALITIES);
 const VALID_STAGE_BGS = new Set(["pavilion", "mist", "dark"]);
 
 function readStoredValue(key, validator, fallback) {

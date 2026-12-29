@@ -4,6 +4,25 @@
 
 `npm install` 会从 GitHub Packages 下载私有依赖 `@jx3box/jx3box-exterior`。首次安装前，在个人 `~/.npmrc` 中配置 `//npm.pkg.github.com/:_authToken`，使用具备 `read:packages` 权限且有权访问此包的 GitHub 令牌。同一作用域下的公开依赖仍使用默认 npm 源。
 
+## 外观大全本地联调
+
+详情预览和试衣间在创建查看器时启用网格布料。功能需要支持 `meshCloth` 的 SDK 和由 service-build 导出的配套模型。默认使用锁文件中的 npm 包。
+
+详情和试衣间共用构建时读取的 SDK 画质清单。0.4.4 发布包保留自动、高清、均衡、省流四项。支持 `ultra` 的构建另有手动超高选项，自动档最高到高清。切回旧包后，不支持的已存画质按自动处理。更换 SDK 后需重新构建或重启开发服务器。
+
+商城光照和画质分开选择。详情与试衣间默认标准，从当前查看器的 `getMallOptions()` 读取可用模式和发饰开关。最简保留相机补光和材质反射，关闭皮肤扩散、补光投影和泛光。使用完整新版资源时，高清及以上仍会用主光深度图抑制被遮挡的衣料高光。增强仅在高清及以上、场景支持投影或泛光时显示。切换光照或发饰无需重建模型。旧 SDK 缺少这些接口时，页面隐藏对应控件。
+
+联调新版材质时请同步更新查看器、Worker 和 service-build 导出的底模、衣装和发型。模型中的 `extras.jx3Renderer.materials` 为 22 或 23 时需要新版 SDK，已发布的 0.4.4 不能直接使用这些新模型。
+
+联调尚未发布的 SDK 时，在相邻的 `jx3box-exterior` 仓库运行 `npm run build`，然后在 PVX 根目录使用与 service-build 相同的变量。
+
+```powershell
+$env:JX3BOX_EXTERIOR_SDK = (Resolve-Path ../jx3box-exterior).Path
+npm run serve
+```
+
+切换 SDK 后重启开发服务。用浏览器网络面板确认加载了 `mesh-cloth-worker.*.js` 和对应的布料二进制对象。查看器的 `getPerfStats()` 提供布料部件数、求解线程数和模拟子步数。模型未导出网格布料时保留原有骨链。
+
 ## 业务
 
 #### 综合
