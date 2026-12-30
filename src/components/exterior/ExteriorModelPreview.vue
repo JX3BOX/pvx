@@ -296,21 +296,16 @@ import {
 } from "@/service/exterior";
 import ExteriorStageHint from "./ExteriorStageHint.vue";
 import { mallSettings } from "./mall-settings";
+import { loadPreviewWorker } from "./worker-preview";
 import { localizedExteriorLabel, BODY_LABEL_MAP, CHARACTER_BOUND_DOMAINS, EXTERIOR_QUALITIES, resolveExteriorModelPlan } from "./meta";
 
 const ExteriorViewerAsync = defineAsyncComponent(async () => {
-    await import("@jx3box/jx3box-exterior/vue/style.css");
-    const mod = await import("@jx3box/jx3box-exterior/vue");
-    return mod.ExteriorViewer;
+    const [, { ExteriorViewer }] = await Promise.all([
+        import("@jx3box/jx3box-exterior/vue/style.css"),
+        import("@jx3box/jx3box-exterior/vue"),
+    ]);
+    return ExteriorViewer;
 });
-
-let workerModulePromise = null;
-function loadWorkerModule() {
-    if (!workerModulePromise) {
-        workerModulePromise = import("@jx3box/jx3box-exterior/worker");
-    }
-    return workerModulePromise;
-}
 
 const SUPPORTS_OFFSCREEN_WORKER =
     typeof window !== "undefined" &&
@@ -720,10 +715,16 @@ export default {
 
             if (recreate) {
                 await this.disposeWorkerPreview();
+                if (seq !== this.loadSeq || controller.signal.aborted) return;
             }
 
             try {
-                const resolved = await this.resolveCompositeModel(controller.signal);
+                // 只预热首次挂载的 Worker。快速切换时取消尚未打开的实例，保留已在复用的画布。
+                if (!this.workerPreview) this.workerAbort?.abort();
+                const [resolved, worker] = await Promise.all([
+                    this.resolveCompositeModel(controller.signal),
+                    loadPreviewWorker(controller.signal, !this.workerPreview),
+                ]);
                 if (seq !== this.loadSeq || controller.signal.aborted) return;
 
                 const onProgress = (value) => {
@@ -750,14 +751,12 @@ export default {
                     if (seq !== this.loadSeq || controller.signal.aborted) return;
                     const canvas = this.$refs.workerCanvas;
                     if (!canvas) throw new Error("CANVAS_NOT_READY");
-                    const { createWorkerPreview } = await loadWorkerModule();
-                    if (seq !== this.loadSeq || controller.signal.aborted) return;
                     // 使用独立的 workerAbort 控制 Worker 生命周期，避免下次切换体型中断请求时误杀正在复用的渲染 Worker。
                     this.workerAbort?.abort();
                     const workerAbort = (this.workerAbort = new AbortController());
                     // 画布转移给 OffscreenCanvas 后不可复用，标记下次重建必须挂载新 canvas。
                     this.needsFreshCanvas = true;
-                    const preview = await createWorkerPreview(canvas, {
+                    const preview = await worker.open(canvas, {
                         modelUrl: resolved.modelUrl,
                         baseUrl: resolved.baseUrl,
                         attachments: resolved.attachments,
@@ -793,6 +792,8 @@ export default {
                 this.loading = false;
             } catch (error) {
                 if (seq !== this.loadSeq || controller.signal.aborted) return;
+                // 查询失败时，尚未完成的动态 import 也不能在稍后启动 Worker。
+                controller.abort();
                 const code = error?.code || error?.response?.data?.code;
                 const msg =
                     error?.data?.msg ||
