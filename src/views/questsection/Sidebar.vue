@@ -12,7 +12,7 @@
  * - 支持整体展开/折叠功能：未展开高度314px，展开后最大600px
  *
  * @emits
- * - select: 选择大章节时触发，参数为 { season, chapter }
+ * - select: 选择大章节时触发，参数为章节首节
 -->
 <template>
     <PvxSurface
@@ -68,8 +68,8 @@
                     <div class="m-questsection-season__chapters" v-show="expandedSeasons.includes(season.nSeasonID)">
                         <div class="u-questsection-chapter" v-for="chapter in getFilteredChapters(season)"
                             :key="chapter.nChapterID" :class="{
-                                'is-active': selectedChapter?.nChapterID === chapter.nChapterID
-                            }" @click="selectChapter(season, chapter)">
+                                'is-active': selectedChapter === chapter
+                            }" @click="selectChapter(chapter)">
                             <span class="u-questsection-chapter-name">{{ chapter.szTitle }}</span>
                         </div>
                     </div>
@@ -87,7 +87,6 @@
 
 <script>
 import PvxSurface from "@/components/design/PvxSurface.vue";
-import { getMenu } from "@/service/questsection.js";
 import { Search } from "@element-plus/icons-vue";
 
 export default {
@@ -96,20 +95,25 @@ export default {
         PvxSurface,
         Search,
     },
+    props: {
+        seasons: Array,
+        selectedSeason: Object,
+        selectedChapter: Object,
+    },
+    emits: ["select"],
+    watch: {
+        selectedChapter(chapter) {
+            if (!chapter) return;
+            if (!this.getFilteredChapters(this.selectedSeason).includes(chapter)) this.searchKeyword = "";
+            const id = this.selectedSeason.nSeasonID;
+            if (!this.expandedSeasons.includes(id)) this.expandedSeasons = [id];
+        },
+    },
     data() {
         return {
             // 搜索关键词
             searchKeyword: "",
-            // 资料片列表数据
-            seasons: [],
-            // 展开的资料片 ID 列表
             expandedSeasons: [],
-            // 当前选中的大章节
-            selectedChapter: null,
-            // 当前选中的资料片
-            selectedSeason: null,
-            // 加载状态
-            loading: false,
             // 侧边栏整体展开状态
             isSidebarExpanded: false,
         };
@@ -154,76 +158,8 @@ export default {
                     (item) => this.getChapterValue(season, item) === value
                 );
                 if (chapter) {
-                    this.selectChapter(season, chapter);
+                    this.selectChapter(chapter);
                     return;
-                }
-            }
-        },
-
-        /**
-         * 获取菜单数据
-         */
-        async fetchMenuData() {
-            this.loading = true;
-            try {
-                const res = await getMenu({
-                    client: "std",
-
-                    // hide_lock: 0,
-                });
-
-                if (res.data?.data) {
-                    this.seasons = res.data.data || [];
-                    // 初始化默认展开和选择
-                    this.initDefaultSelection();
-                }
-            } catch (error) {
-                console.error("获取剑侠录菜单失败:", error);
-            } finally {
-                this.loading = false;
-            }
-        },
-
-        /**
-         * 初始化默认选择
-         * - 默认展开"风起稻香"资料片
-         * - 默认选择第一个大章节
-         */
-        initDefaultSelection() {
-            if (this.seasons.length === 0) return;
-
-            const routeSectionId = Number(this.$route?.params?.id);
-            let defaultSeason = null;
-            let defaultChapter = null;
-
-            if (Number.isFinite(routeSectionId)) {
-                for (const season of this.seasons) {
-                    const chapter = season.Chapters?.find((item) =>
-                        item.Sections?.some((section) => Number(section.nSectionID) === routeSectionId)
-                    );
-                    if (chapter) {
-                        defaultSeason = season;
-                        defaultChapter = chapter;
-                        break;
-                    }
-                }
-            }
-
-            defaultSeason = defaultSeason || this.seasons.find(
-                (season) => season.szTitle === "风起稻香"
-            ) || this.seasons[0];
-
-            if (defaultSeason) {
-                // 展开默认资料片
-                this.expandedSeasons = [defaultSeason.nSeasonID];
-                this.selectedSeason = defaultSeason;
-
-                // 选择第一个大章节
-                if (defaultSeason.Chapters?.length > 0) {
-                    const selectedChapter = defaultChapter || defaultSeason.Chapters[0];
-                    this.selectedChapter = selectedChapter;
-                    // 触发选择事件
-                    this.emitSelect(defaultSeason, selectedChapter);
                 }
             }
         },
@@ -244,27 +180,8 @@ export default {
             }
         },
 
-        /**
-         * 选择大章节
-         * @param {Object} season - 资料片对象
-         * @param {Object} chapter - 大章节对象
-         */
-        selectChapter(season, chapter) {
-            this.selectedSeason = season;
-            this.selectedChapter = chapter;
-            this.emitSelect(season, chapter);
-        },
-
-        /**
-         * 触发选择事件
-         * @param {Object} season - 资料片对象
-         * @param {Object} chapter - 大章节对象
-         */
-        emitSelect(season, chapter) {
-            this.$emit("select", {
-                season: season,
-                chapter: chapter,
-            });
+        selectChapter(chapter) {
+            if (this.selectedChapter !== chapter) this.$emit("select", chapter.Sections?.[0]);
         },
 
         /**
@@ -314,9 +231,6 @@ export default {
             this.isSidebarExpanded = !this.isSidebarExpanded;
         },
 
-    },
-    mounted() {
-        this.fetchMenuData();
     },
 };
 </script>

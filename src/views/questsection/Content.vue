@@ -56,7 +56,7 @@
             <!-- 章节内容展示区块 -->
             <PvxSurface class="m-questsection-content__detail" padding="large"
                 v-if="visibleSectionDetails.length > 0">
-                <div v-for="item in visibleSectionDetails" :key="item.sectionId" class="m-section-block">
+                <div v-for="item in visibleSectionDetails" :key="item.sectionId" :data-section-id="item.sectionId" class="m-section-block">
                     <h3 class="u-section-title">{{ $t("pages.questsection.ui.sectionTitle", {
                         number: item.sectionIndex + 1,
                         title: item.sectionTitle,
@@ -108,6 +108,7 @@ export default {
         PvxSurface,
         Loading,
     },
+    emits: ["section-change"],
     props: {
         seasonData: {
             type: Object,
@@ -121,12 +122,10 @@ export default {
     data() {
         return {
             sectionDetailsMap: {},
-            activeGroupIndex: 0,
-            displayGroupIndex: 0,
+            requests: new Map(),
             loading: false,
             requestSequence: 0,
             loadFailed: false,
-            failedRequest: null,
         };
     },
     computed: {
@@ -154,8 +153,17 @@ export default {
             }
             return groups;
         },
+        activeGroupIndex() {
+            const index = this.chapterSections.findIndex(
+                (section) => String(section.nSectionID) === this.$route.params.id
+            );
+            return Math.max(0, Math.floor(index / SECTION_PAGE_SIZE));
+        },
+        activeGroup() {
+            return this.chapterGroups[this.activeGroupIndex];
+        },
         visibleSections() {
-            const group = this.chapterGroups[this.displayGroupIndex];
+            const group = this.activeGroup;
             if (!group) return [];
             return group.sections.map((section, localIdx) => ({
                 ...section,
@@ -179,96 +187,77 @@ export default {
                 .filter(Boolean);
         },
         firstSectionDetail() {
-            const firstSection = this.chapterGroups[this.displayGroupIndex]?.sections?.[0];
+            const firstSection = this.activeGroup?.sections?.[0];
             if (!firstSection) return null;
             return this.sectionDetailsMap[firstSection.nSectionID] || null;
         },
     },
     watch: {
-        chapterData: {
-            handler(newVal) {
-                this.sectionDetailsMap = {};
-                this.activeGroupIndex = 0;
-                this.displayGroupIndex = 0;
-                this.requestSequence++;
-                this.loadFailed = false;
-                this.failedRequest = null;
-                if (newVal && newVal.Sections?.length > 0) {
-                    const routeSectionId = Number(this.$route?.params?.id);
-                    const routeSectionIndex = newVal.Sections.findIndex(
-                        (section) => Number(section.nSectionID) === routeSectionId
-                    );
-                    const initialGroupIndex = routeSectionIndex >= 0
-                        ? Math.floor(routeSectionIndex / SECTION_PAGE_SIZE)
-                        : 0;
-                    this.loadGroupSections(initialGroupIndex);
-                }
-            },
+        activeGroup: {
+            handler: "loadGroupSections",
             immediate: true,
+        },
+        "$route.params.id"() {
+            this.$nextTick(this.scrollToSection);
         },
     },
     methods: {
+        scrollToSection() {
+            if (this.loading || this.loadFailed) return;
+            const id = this.$route.params.id;
+            const section = this.visibleSections.find((item) => String(item.nSectionID) === id);
+            if (!section || section === this.visibleSections[0]) {
+                if (this.$el.getBoundingClientRect().top < 0) window.scrollTo(0, 0);
+                return;
+            }
+            this.$el.querySelector(`[data-section-id="${section.nSectionID}"]`)?.scrollIntoView();
+        },
+
         getImageUrl(imagePath, nImageFrame) {
             return getQuestsectionImageUrl(imagePath, nImageFrame);
         },
 
-        async loadSectionDetail(sectionId, requestId) {
-            if (!sectionId) return null;
-            if (this.sectionDetailsMap[sectionId]) return this.sectionDetailsMap[sectionId];
-
-            try {
-                const params = {
+        loadSectionDetail(sectionId) {
+            // 快速来回切换时复用进行中的请求，失败后允许重试。
+            if (!this.requests.has(sectionId)) {
+                const request = getDetail(sectionId, {
                     client: "std",
-                    season_id: this.seasonData?.nSeasonID,
-                    chapter_id: this.chapterData?.nChapterID,
-                };
-                const res = await getDetail(sectionId, params);
-                if (requestId === this.requestSequence && res.data?.data) {
-                    this.sectionDetailsMap = {
-                        ...this.sectionDetailsMap,
-                        [sectionId]: res.data.data,
-                    };
-                    return res.data.data;
-                }
-            } catch (error) {
-                console.error("加载小节详情失败:", error);
+                    season_id: this.seasonData.nSeasonID,
+                    chapter_id: this.chapterData.nChapterID,
+                }).then((res) => {
+                    const detail = res.data?.data;
+                    if (!detail) this.requests.delete(sectionId);
+                    return detail;
+                }).catch((error) => {
+                    this.requests.delete(sectionId);
+                    console.error("加载小节详情失败:", error);
+                    return null;
+                });
+                this.requests.set(sectionId, request);
             }
-            return null;
+            return this.requests.get(sectionId);
         },
 
-        async loadGroupSections(groupIndex) {
-            const group = this.chapterGroups[groupIndex];
+        async loadGroupSections() {
+            const group = this.activeGroup;
             if (!group) return;
-
             const requestId = ++this.requestSequence;
+            this.sectionDetailsMap = {};
             this.loading = true;
             this.loadFailed = false;
-            this.failedRequest = null;
-            this.activeGroupIndex = groupIndex;
-
-            const promises = group.sections.map((section) =>
-                this.loadSectionDetail(section.nSectionID, requestId)
-            );
-            try {
-                const details = await Promise.all(promises);
-                if (requestId !== this.requestSequence) return;
-                if (details.some((detail) => !detail)) {
-                    this.activeGroupIndex = this.displayGroupIndex;
-                    this.loadFailed = true;
-                    this.failedRequest = { type: "group", groupIndex };
-                    return;
-                }
-                this.displayGroupIndex = groupIndex;
-            } finally {
-                if (requestId === this.requestSequence) {
-                    this.loading = false;
-                }
-            }
+            const details = await Promise.all(group.sections.map((s) => this.loadSectionDetail(s.nSectionID)));
+            if (requestId !== this.requestSequence) return;
+            this.loading = false;
+            this.loadFailed = details.some((detail) => !detail);
+            if (this.loadFailed) return;
+            group.sections.forEach((section, index) => {
+                this.sectionDetailsMap[section.nSectionID] = details[index];
+            });
+            this.$nextTick(this.scrollToSection);
         },
 
         handleGroupClick(groupIndex) {
             if (this.activeGroupIndex === groupIndex) return;
-            this.loadGroupSections(groupIndex);
             const group = this.chapterGroups[groupIndex];
             if (group?.sections?.[0]) {
                 this.$emit("section-change", group.sections[0]);
@@ -276,9 +265,7 @@ export default {
         },
 
         retryFailedLoad() {
-            const failedRequest = this.failedRequest;
-            if (!failedRequest || this.loading) return;
-            this.loadGroupSections(failedRequest.groupIndex);
+            if (!this.loading) this.loadGroupSections();
         },
     },
 };

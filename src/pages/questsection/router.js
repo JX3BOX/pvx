@@ -15,7 +15,7 @@ const routes = [
     },
     {
         name: "detail",
-        path: "/:id(\\d+)",
+        path: "/:id",
         component: () => import("@/views/questsection/Index.vue"),
         meta: {
             i18n: {
