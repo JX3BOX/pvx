@@ -106,7 +106,8 @@ export default {
                     this.redirectedCanonicalKeys.clear();
                     const { exteriorModelPreviewKey } = this.$router.options.history.state;
                     this.requestedMode = exteriorModelPreviewKey === item.key ? "model" : "image";
-                    this.detail = item;
+                    // 编译时排除正式包对测试站摄影清单的依赖。
+                    this.detail = __EXTERIOR_DEV_GALLERY__ ? require("./dev-gallery").withDevGallery(item) : item;
                     if (item.name) document.title = `${item.name} - ${this.$t("pages.index.ui.menus.exterior")}`;
                 } else {
                     this.detailError = this.$t("exterior.empty");

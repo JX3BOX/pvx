@@ -116,6 +116,23 @@ const commonDomains = require("@jx3box/jx3box-common/data/jx3box.json");
 const postcssConfig = path.resolve(__dirname, "./postcss.config.js");
 const tailwindEntry = path.resolve(__dirname, "./src/assets/css/tailwind.css");
 
+// 本地联调和发布包可能同版本但能力不同，按实际 SDK 的构建产物决定画质菜单。
+function exteriorQualities() {
+    const sdk = process.env.JX3BOX_EXTERIOR_SDK;
+    if (sdk) {
+        const file = path.resolve(sdk, "dist/browser/qualities.json");
+        if (fs.existsSync(file)) return require(file);
+    } else {
+        try {
+            return require("@jx3box/jx3box-exterior/qualities.json");
+        } catch (error) {
+            if (error.code !== "ERR_PACKAGE_PATH_NOT_EXPORTED") throw error;
+        }
+    }
+    // 0.4.4 发布包尚未导出档位清单。
+    return ["auto", "high", "medium", "low"];
+}
+
 module.exports = {
     productionSourceMap: false,
     transpileDependencies: true,
@@ -191,6 +208,8 @@ module.exports = {
             new webpack.DefinePlugin({
                 // 全局注入，用于 JS 或其他代码中
                 __VUE_PROD_HYDRATION_MISMATCH_DETAILS__: false,
+                __EXTERIOR_QUALITIES__: JSON.stringify(exteriorQualities()),
+                __EXTERIOR_DEV_GALLERY__: process.env.BUILD_PREVIEW === "1" && process.env.NODE_ENV === "development",
             }),
         ],
     },
@@ -205,19 +224,34 @@ module.exports = {
         });
 
         // 3D 外观渲染核心已预打包为现代 ESM，保留 import.meta.url 与原生运行时资产路径。
-        const exteriorPkgRe = /node_modules[\\/]@jx3box[\\/]jx3box-exterior/;
-        config.module.rule("js").exclude.add(exteriorPkgRe);
+        const sdk = process.env.JX3BOX_EXTERIOR_SDK;
+        const exteriorPkg = sdk ? path.resolve(sdk, "dist/browser") : /node_modules[\\/]@jx3box[\\/]jx3box-exterior/;
+        if (sdk) {
+            // 与 service-build 共用本地 SDK 构建，确保主入口、Vue 和两个 Worker 来自同一份产物。
+            if (!fs.existsSync(path.join(exteriorPkg, "mesh-cloth-worker.js"))) {
+                throw new Error("请先在 JX3BOX_EXTERIOR_SDK 指向的目录运行 npm run build，生成网格布料 Worker");
+            }
+            for (const [entry, file] of [
+                ["", "index.js"],
+                ["/worker", "worker.js"],
+                ["/vue", "vue/index.js"],
+                ["/vue/style.css", "vue/style.css"],
+            ]) {
+                config.resolve.alias.set("@jx3box/jx3box-exterior" + entry + "$", path.join(exteriorPkg, file));
+            }
+        }
+        config.module.rule("js").exclude.add(exteriorPkg);
         config.module
             .rule("exterior-camera")
             .test(/dist[\\/]browser[\\/](?:index|preview-worker)\.js$/)
-            .include.add(exteriorPkgRe)
+            .include.add(exteriorPkg)
             .end()
             .use("exterior-camera")
             .loader(path.resolve(__dirname, "scripts/exterior-camera-loader.js"));
         config.module
             .rule("exterior-assets")
             .test(/\.(filamat|wasm)$/)
-            .include.add(exteriorPkgRe)
+            .include.add(exteriorPkg)
             .end()
             .type("asset/resource")
             .set("generator", {
@@ -226,7 +260,7 @@ module.exports = {
         config.module
             .rule("exterior-runtime-mjs")
             .test(/dist[\\/]browser[\\/]runtime[\\/].*\.mjs$/)
-            .include.add(exteriorPkgRe)
+            .include.add(exteriorPkg)
             .end()
             .type("asset/resource")
             .set("generator", {
@@ -235,7 +269,7 @@ module.exports = {
         config.module
             .rule("exterior-workers")
             .test(/dist[\\/]browser[\\/].*-worker\.js$/)
-            .include.add(exteriorPkgRe)
+            .include.add(exteriorPkg)
             .end()
             .type("asset/resource")
             .set("generator", {

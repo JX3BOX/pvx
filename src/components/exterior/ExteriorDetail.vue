@@ -182,6 +182,40 @@
                             </span>
                         </div>
                     </div>
+
+                    <div v-if="useRewardsSummary" class="u-fact-card">
+                        <span class="u-fact-label">{{ $t("exterior.useRewards") }}</span>
+                        <div class="u-fact-reward-wrap">
+                            <span class="u-fact-val is-reward">{{ useRewardsSummary.text }}</span>
+                            <span v-if="useRewardsSummary.sub" class="u-fact-sub">{{ useRewardsSummary.sub }}</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 礼盒部位实穿积分明细 -->
+                <div v-if="useRewardParts.length" class="m-ext-section-box m-ext-rewards-box">
+                    <div class="u-box-label">{{ $t("exterior.useRewardsBreakdown") }}</div>
+                    <ul class="m-reward-list">
+                        <li v-for="part in useRewardParts" :key="part.key" class="u-reward-row">
+                            <router-link
+                                v-if="part.targetKey"
+                                :to="{ name: 'exterior-list', query: { id: part.targetKey, view: $route.query.view } }"
+                                class="u-reward-name is-link"
+                            >
+                                {{ part.name }}
+                            </router-link>
+                            <span v-else class="u-reward-name">{{ part.name }}</span>
+                            <span class="u-reward-val">
+                                <span v-if="part.multipleText" class="u-reward-mult">{{ part.multipleText }}</span>
+                                <span class="u-reward-pts">{{ part.pointsText }}</span>
+                            </span>
+                        </li>
+                    </ul>
+                    <div v-if="useRewardsTotalText" class="u-reward-total">
+                        <span>{{ $t("exterior.useRewardsTotal") }}</span>
+                        <strong>{{ useRewardsTotalText }}</strong>
+                    </div>
+                    <p v-else-if="useRewards?.is_choice" class="u-reward-hint">{{ $t("exterior.useRewardsChoiceHint") }}</p>
                 </div>
 
                 <!-- 所属系列与关联礼盒（帮助玩家一眼看懂非商城直购外观的出处） -->

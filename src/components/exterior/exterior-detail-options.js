@@ -185,6 +185,71 @@ export default {
             const prices = (this.item.prices || []).map((price) => formatExteriorPrice(price, this.$t, this.$i18n.locale));
             return [...new Set(prices.filter(Boolean))];
         },
+        useRewards() {
+            const data = this.item?.use_rewards;
+            return data && Array.isArray(data.items) && data.items.length ? data : null;
+        },
+        useRewardsSummary() {
+            const data = this.useRewards;
+            if (!data) return null;
+            const locale = this.$i18n.locale;
+            const fmt = (val) => Number(val).toLocaleString(locale);
+            const items = data.items;
+            if (data.is_choice) {
+                const min = Number(data.min || 0);
+                const max = Number(data.max || 0);
+                const text =
+                    min === max
+                        ? this.$t("exterior.useRewardsChoiceSingle", { points: fmt(max) })
+                        : this.$t("exterior.useRewardsChoiceRange", { min: fmt(min), max: fmt(max) });
+                return {
+                    text,
+                    sub: this.$t("exterior.useRewardsChoiceCount", { count: items.length }),
+                };
+            }
+            if (items.length === 1) {
+                const only = items[0];
+                const multiple = Number(only.multiple || 1);
+                return {
+                    text: this.$t("exterior.useRewardsPoints", { points: fmt(only.rewards) }),
+                    sub:
+                        multiple > 1
+                            ? this.$t("exterior.useRewardsMultiplier", {
+                                  base: fmt(only.base_rewards),
+                                  multiple,
+                              })
+                            : "",
+                };
+            }
+            return {
+                text: this.$t("exterior.useRewardsTotalPoints", { points: fmt(data.total) }),
+                sub: this.$t("exterior.useRewardsPartCount", { count: items.length }),
+            };
+        },
+        useRewardParts() {
+            const data = this.useRewards;
+            if (!data) return [];
+            if (this.item.domain !== "bundle" && data.items.length <= 1) return [];
+            const locale = this.$i18n.locale;
+            const fmt = (val) => Number(val).toLocaleString(locale);
+            return data.items.map((part) => {
+                const multiple = Number(part.multiple || 1);
+                return {
+                    key: part.item_key,
+                    name: part.item_name || part.item_key,
+                    targetKey: part.target_key && part.target_key !== this.item.key ? part.target_key : null,
+                    pointsText: this.$t("exterior.useRewardsBadge", { points: fmt(part.rewards) }),
+                    multipleText: multiple > 1 ? this.$t("exterior.useRewardsMultTag", { multiple }) : "",
+                };
+            });
+        },
+        useRewardsTotalText() {
+            const data = this.useRewards;
+            if (!data || data.is_choice || data.total == null) return "";
+            return this.$t("exterior.useRewardsPoints", {
+                points: Number(data.total).toLocaleString(this.$i18n.locale),
+            });
+        },
         obtainableText() {
             if (this.item.obtainable === true) return this.$t("exterior.obtainableYes");
             if (this.item.obtainable === false) return this.$t("exterior.obtainableNo");

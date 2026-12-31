@@ -3,6 +3,9 @@ import jx3box from "@jx3box/jx3box-common/data/jx3box.json";
 import { extractTextContent } from "@jx3box/jx3box-common/js/utils";
 import exteriorZh from "@/locale/zh-CN/exterior";
 
+// 详情、试衣间和本地偏好共用构建时读到的 SDK 档位。
+export const EXTERIOR_QUALITIES = Object.freeze(__EXTERIOR_QUALITIES__);
+
 // 分类接口和模型配置以中文标签标识选项，只在展示时转换。
 const labelKeys = new Map();
 for (const group of ["domains", "bodyTypes", "labels", "schools"]) {
@@ -465,6 +468,21 @@ export function formatExteriorPrice(price, t, locale) {
     const currency = CURRENCY_LABELS[price.currency] || price.currency || "";
     const value = t("exterior.priceAmount", { amount: formattedAmount, currency: localizedExteriorLabel(t, currency) }).trim();
     return price.duration_days ? t("exterior.priceDuration", { price: value, days: price.duration_days }) : value;
+}
+
+export function formatExteriorUseRewardsBadge(useRewards, t, locale) {
+    if (!useRewards) return "";
+    const fmt = (val) => Number(val).toLocaleString(locale);
+    if (useRewards.is_choice) {
+        const min = Number(useRewards.min || 0);
+        const max = Number(useRewards.max || 0);
+        if (max <= 0) return "";
+        return min === max
+            ? t("exterior.useRewardsChoiceSingle", { points: fmt(max) })
+            : t("exterior.useRewardsChoiceRange", { min: fmt(min), max: fmt(max) });
+    }
+    const total = Number(useRewards.total || 0);
+    return total > 0 ? t("exterior.useRewardsBadge", { points: fmt(total) }) : "";
 }
 
 export function parseExteriorDescription(text) {

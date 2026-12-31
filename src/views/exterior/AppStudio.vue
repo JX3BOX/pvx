@@ -116,8 +116,18 @@
                 <div class="m-studio-setting">
                     <span id="studio-quality-label">{{ $t("exteriorStudio.quality") }}</span>
                     <el-radio-group v-model="quality" aria-labelledby="studio-quality-label" :disabled="stageLoading" @change="onQualityChange">
-                        <el-radio-button v-for="level in ['auto', 'high', 'medium', 'low']" :key="level" :value="level">{{ $t('exteriorStudio.' + level) }}</el-radio-button>
+                        <el-radio-button v-for="level in qualityLevels" :key="level" :value="level">{{ $t('exteriorStudio.' + level) }}</el-radio-button>
                     </el-radio-group>
+                </div>
+                <div v-if="stageReady && mallLightingModes.length" class="m-studio-setting">
+                    <span id="studio-light-label">{{ $t("exteriorStudio.mallLighting") }}</span>
+                    <el-radio-group v-model="mallLighting" aria-labelledby="studio-light-label" :disabled="stageLoading" @change="changeMallLighting">
+                        <el-radio-button v-for="mode in mallLightingModes" :key="mode" :value="mode">{{ $t("exteriorStudio.lightModes." + mode) }}</el-radio-button>
+                    </el-radio-group>
+                </div>
+                <div v-if="stageReady && canToggleHairAccessories" class="m-studio-setting">
+                    <label for="studio-hair">{{ $t("exteriorStudio.hairAccessories") }}</label>
+                    <el-switch id="studio-hair" v-model="hairAccessoriesVisible" :disabled="stageLoading" @change="changeHairAccessories" />
                 </div>
                 <div class="m-studio-setting">
                     <span id="studio-movement-label">{{ $t("exteriorStudio.movement") }}</span>

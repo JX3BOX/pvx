@@ -1,10 +1,11 @@
 import { ElMessage } from "element-plus";
 import User from "@jx3box/jx3box-common/js/user";
-import { createWorkerPreview } from "@jx3box/jx3box-exterior/worker";
+import { loadPreviewWorker } from "@/components/exterior/worker-preview";
+import { mallSettings } from "@/components/exterior/mall-settings";
 import { extractStudioGraphRelations } from "@/components/exterior/studio/StudioItemHoverPopover.vue";
 import { expressionLabel, petPoseLabel } from "@/components/exterior/studio/studio-labels";
 import { STUDIO_MENU, STUDIO_SKYBOXES } from "@/components/exterior/studio/studio-menu";
-import { localizedExteriorLabel, BODY_LABEL_MAP, BODY_TYPES, DOMAIN_META, pickExteriorCover } from "@/components/exterior/meta";
+import { localizedExteriorLabel, BODY_LABEL_MAP, BODY_TYPES, DOMAIN_META, EXTERIOR_QUALITIES, pickExteriorCover } from "@/components/exterior/meta";
 import {
     getCachedUserVerifyStatus,
     getCharacterBaseModel,
@@ -79,6 +80,7 @@ function calcProgressPercent(p, base = 8) {
 }
 
 export default {
+    mixins: [mallSettings((vm) => vm.preview)],
     data() {
         const routeRole = Number(this.$route.query.role);
         const initRole = VALID_ROLES.includes(routeRole) ? routeRole : null;
@@ -125,7 +127,8 @@ export default {
             locomotion: "idle",
             playing: true,
             weaponStance: "unsheathed",
-            quality: loadStoredValue(QUALITY_STORAGE_KEY, "auto", ["auto", "high", "medium", "low"]),
+            qualityLevels: EXTERIOR_QUALITIES,
+            quality: loadStoredValue(QUALITY_STORAGE_KEY, "auto", EXTERIOR_QUALITIES),
             skybox: loadStoredValue(
                 BG_STORAGE_KEY,
                 "pavilion",
@@ -150,6 +153,7 @@ export default {
             capturing: false,
             busyKey: "",
             stageSeq: 0,
+            stageAbort: null,
 
             equippedItems: [],
             equippedPosture: null,
@@ -713,6 +717,11 @@ export default {
             saveStoredJson(HISTORY_STORAGE_KEY, nextHistory);
         },
         disposePreview() {
+            this.stageSeq++;
+            this.stageAbort?.abort();
+            this.stageAbort = null;
+            this.stageLoading = false;
+            this.stageProgressPercent = 0;
             if (this.preview) {
                 const inst = this.preview;
                 this.preview = null;
@@ -742,6 +751,8 @@ export default {
         async loadBaseStage() {
             if (!this.loggedIn || !this.verifyChecked || this.verifyRequired || this.verifyCheckError) return;
             const seq = ++this.stageSeq;
+            this.stageAbort?.abort();
+            const opening = (this.stageAbort = new AbortController());
             this.stageLoading = true;
             this.stageReady = false;
             this.stageError = "";
@@ -767,9 +778,10 @@ export default {
                     !this.preview && !this.initialWearApplied && this.$route.query.wear
                         ? String(this.$route.query.wear)
                         : "";
-                const [baseUrl, initialPlan] = await Promise.all([
+                const [baseUrl, initialPlan, worker] = await Promise.all([
                     this.resolveBaseModelUrl(),
                     rawWear ? this.resolveInitialWearPlan(rawWear) : Promise.resolve(null),
+                    loadPreviewWorker(opening.signal, !this.preview),
                 ]);
                 if (seq !== this.stageSeq) return;
                 this.stageProgressPercent = Math.max(this.stageProgressPercent, 14);
@@ -796,7 +808,11 @@ export default {
                     const createOptions = (useDirectWear) => {
                         const opts = {
                             modelUrl: useDirectWear ? directMeshItems[0].modelUrl : baseUrl,
+                            signal: opening.signal,
                             quality: this.quality,
+                            preserveHighlights: true,
+                            mallLighting: this.mallLighting,
+                            meshCloth: true,
                             view: this.activeView,
                             playing: this.playing,
                             transparent: true,
@@ -821,9 +837,10 @@ export default {
                     };
                     // 每次重建挂载全新的 OffscreenCanvas 所有权，避免切换画质二次转移报错。
                     this.needsFreshCanvas = true;
+                    let preview;
                     if (directMeshItems.length) {
                         try {
-                            this.preview = await createWorkerPreview(this.$refs.canvasRef, createOptions(true));
+                            preview = await worker.open(this.$refs.canvasRef, createOptions(true));
                             directWearApplied = true;
                         } catch (wearErr) {
                             if (
@@ -838,11 +855,19 @@ export default {
                             this.canvasKey += 1;
                             await this.$nextTick();
                             if (seq !== this.stageSeq || !this.$refs.canvasRef) return;
-                            this.preview = await createWorkerPreview(this.$refs.canvasRef, createOptions(false));
+                            // 预热实例已消费，回退需要新的 Worker。
+                            preview = await worker.create(this.$refs.canvasRef, createOptions(false));
                         }
                     } else {
-                        this.preview = await createWorkerPreview(this.$refs.canvasRef, createOptions(false));
+                        preview = await worker.open(this.$refs.canvasRef, createOptions(false));
                     }
+                    if (seq !== this.stageSeq) {
+                        preview.dispose().catch(() => {});
+                        return;
+                    }
+                    this.preview = preview;
+                    // 后续切换体型复用引擎，不再由本次查询控制其生命周期。
+                    this.stageAbort = null;
                 }
                 if (seq !== this.stageSeq) return;
 
@@ -872,6 +897,8 @@ export default {
                     await this.rehydrateEquippedOnBase();
                 }
 
+                await this.syncMallSettings();
+                if (seq !== this.stageSeq) return;
                 this.$refs.bodyEditorRef?.refreshControls?.();
                 this.$refs.faceEditorRef?.refreshControls?.();
             } catch (err) {
@@ -891,6 +918,8 @@ export default {
                 this.stageError = err?.message || this.$t('exteriorStudio.initFailed');
             } finally {
                 if (seq === this.stageSeq) {
+                    this.stageAbort?.abort();
+                    this.stageAbort = null;
                     this.stageLoading = false;
                     this.stageProgressPercent = 0;
                 }
@@ -1074,6 +1103,7 @@ export default {
             const { partNames, keptItems } = this.computeResolvedPartNames(candidateItems);
             await this.preview.setParts(partNames, { onProgress });
             this.equippedItems = keptItems;
+            await this.syncMallSettings();
         },
         async onWearRelatedItem(item) {
             return this.onToggleCatalogItem(item);
