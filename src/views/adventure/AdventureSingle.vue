@@ -51,18 +51,20 @@
 
         <section class="m-pvx-adventure-task-panel">
             <div class="m-pvx-adventure-content">
-                <task :id="id" :info="data" />
+                <task :key="id" :id="id" :info="data" />
             </div>
         </section>
 
         <pvx-user
             v-if="achieve_id"
+            :key="id"
             class="m-pvx-adventure-wiki"
             :id="achieve_id"
             :name="$t('pages.adventure.single.ui.typeName')"
             type="achievement"
             :isRobot="isRobot"
             i18n-key-prefix="pages.adventure.single.ui.wiki"
+            @guide-ready="guideReady = true"
         >
             <template #serendipity>
                 <div class="m-adventure-serendipity">
@@ -155,6 +157,7 @@ export default {
         return {
             type: "adventure",
             achieve_id: "",
+            guideReady: false,
             data: "",
             loading: false,
             conditionContent: "",
@@ -169,6 +172,9 @@ export default {
     computed: {
         id() {
             return this.$route.params.id || this.sourceId;
+        },
+        shouldScrollToGuide() {
+            return this.$route.hash === "#guide" && !!this.data && this.guideReady;
         },
         title() {
             return this.data?.szName || "";
@@ -220,6 +226,13 @@ export default {
         },
     },
     watch: {
+        shouldScrollToGuide: {
+            flush: "post",
+            handler(ready) {
+                if (!ready) return;
+                this.$el.querySelector(".m-pvx-adventure-wiki")?.scrollIntoView({ block: "start", behavior: "instant" });
+            },
+        },
         id: {
             immediate: true,
             handler: function (val) {
@@ -278,19 +291,26 @@ export default {
             }
         },
         getData() {
+            const id = this.id;
+            this.guideReady = false;
+            this.achieve_id = "";
+            this.data = "";
             this.loading = true;
-            getAdventure(this.id, { client: this.$store.state.client })
+            getAdventure(id, { client: this.client })
                 .then((res) => {
+                    if (id !== this.id) return;
                     this.data = res.data;
                     document.title = this.data.szName + this.$t("pages.common.appendTitle");
                 })
                 .finally(() => {
+                    if (id !== this.id) return;
                     this.loading = false;
-                    postStat(this.type, this.id);
+                    postStat(this.type, id);
                 });
-            getSerendipityAchievementId(this.id, { client: this.$store.state.client }).then((res) => {
+            getSerendipityAchievementId(id, { params: { client: this.client } }).then((res) => {
+                if (id !== this.id) return;
                 this.achieve_id = res.data?.achievement_id;
-                this.loadData();
+                if (this.isRobot) this.loadData();
             });
         },
     },

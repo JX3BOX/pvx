@@ -27,7 +27,7 @@
                         </a>
                         {{ wikiText("compatibleTail", {}, "。") }}
                     </div>
-                    <Article id="pvxWiki" :content="wiki_post.post.content" />
+                    <Article id="pvxWiki" :content="wiki_post.post.content" @content-rendered="$emit('guide-ready')" />
                     <div class="m-wiki-signature">
                         <i class="el-icon-edit"></i>
                         {{ wikiText("revisionLead", {}, "本次修订由") }}
@@ -78,6 +78,7 @@ import { publishLink, ts2str, getLink } from "@jx3box/jx3box-common/js/utils";
 
 export default {
     name: "PvxUser",
+    emits: ["guide-ready"],
     components: {
         WikiPanel,
         Article,
