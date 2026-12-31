@@ -25,6 +25,8 @@ export default {
     parts: "正在載入服飾部件",
     finalizing: "正在組裝角色特效",
     ready: "組裝完成",
+    rendering: "正在繪製首幀…",
+    refining: "高畫質貼圖 {completed}/{total}",
     front: "正面",
     back: "背面",
     face: "近景",

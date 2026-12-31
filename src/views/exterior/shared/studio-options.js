@@ -1,6 +1,7 @@
 import { ElMessage } from "element-plus";
 import User from "@jx3box/jx3box-common/js/user";
-import { loadPreviewWorker } from "@/components/exterior/worker-preview";
+import { loadPreviewWorker, replacePreviewModel } from "@/components/exterior/worker-preview";
+import renderProgress from "@/components/exterior/render-progress";
 import { mallSettings } from "@/components/exterior/mall-settings";
 import { extractStudioGraphRelations } from "@/components/exterior/studio/StudioItemHoverPopover.vue";
 import { expressionLabel, petPoseLabel } from "@/components/exterior/studio/studio-labels";
@@ -80,7 +81,7 @@ function calcProgressPercent(p, base = 8) {
 }
 
 export default {
-    mixins: [mallSettings((vm) => vm.preview)],
+    mixins: [renderProgress, mallSettings((vm) => vm.preview)],
     data() {
         const routeRole = Number(this.$route.query.role);
         const initRole = VALID_ROLES.includes(routeRole) ? routeRole : null;
@@ -718,6 +719,7 @@ export default {
         },
         disposePreview() {
             this.stageSeq++;
+            this.resetFrameProgress();
             this.stageAbort?.abort();
             this.stageAbort = null;
             this.stageLoading = false;
@@ -753,6 +755,7 @@ export default {
             const seq = ++this.stageSeq;
             this.stageAbort?.abort();
             const opening = (this.stageAbort = new AbortController());
+            this.resetFrameProgress();
             this.stageLoading = true;
             this.stageReady = false;
             this.stageError = "";
@@ -788,24 +791,29 @@ export default {
 
                 const onProgress = (p) => {
                     if (seq !== this.stageSeq) return;
+                    this.onAssemblyProgress(p);
                     if (p?.phase === "parts") this.stageProgressText = this.$t('exteriorStudio.loadTextures');
                     else if (p?.phase === "finalizing") this.stageProgressText = this.$t('exteriorStudio.applyEffects');
+                    else if (p?.phase === "ready") this.stageProgressText = this.$t("exteriorPreview.rendering");
                     this.stageProgressPercent = Math.max(
                         this.stageProgressPercent,
-                        calcProgressPercent(p, 14)
+                        Math.min(95, calcProgressPercent(p, 14))
                     );
                 };
 
                 let directWearApplied = false;
                 const directMeshItems = initialPlan?.meshItems || [];
                 if (this.preview) {
-                    await this.preview.load(baseUrl, {
+                    await replacePreviewModel(this.preview, baseUrl, {
                         view: this.activeView,
                         playing: this.playing,
                         onProgress,
-                    });
+                    }, opening.signal);
                 } else {
                     const createOptions = (useDirectWear) => {
+                        // 体型切换复用同一画布，后续出画和错误回调不能绑死在首次加载的序号上。
+                        const canvas = this.$refs.canvasRef;
+                        const current = () => !opening.signal.aborted && this.$refs.canvasRef === canvas;
                         const opts = {
                             modelUrl: useDirectWear ? directMeshItems[0].modelUrl : baseUrl,
                             signal: opening.signal,
@@ -818,8 +826,12 @@ export default {
                             transparent: true,
                             background: null,
                             onProgress,
+                            onRenderProgress: (frame) => {
+                                if (current()) this.onRenderProgress(frame);
+                            },
                             onError: (err) => {
-                                if (seq === this.stageSeq) {
+                                if (current()) {
+                                    this.resetFrameProgress();
                                     this.preview = null;
                                     this.stageReady = false;
                                     this.stageError = err?.message || this.$t('exteriorStudio.renderFailed');
@@ -856,6 +868,7 @@ export default {
                             await this.$nextTick();
                             if (seq !== this.stageSeq || !this.$refs.canvasRef) return;
                             // 预热实例已消费，回退需要新的 Worker。
+                            this.resetFrameProgress();
                             preview = await worker.create(this.$refs.canvasRef, createOptions(false));
                         }
                     } else {
@@ -872,7 +885,7 @@ export default {
                 if (seq !== this.stageSeq) return;
 
                 this.baseParts = await this.preview.getBaseParts();
-                this.stageProgressPercent = 100;
+                if (seq !== this.stageSeq) return;
                 this.stageReady = true;
 
                 if (this.pendingFaceApply) {
@@ -1101,7 +1114,18 @@ export default {
         async syncPartsToViewer(onProgress, candidateItems = this.equippedItems) {
             if (!this.preview) return;
             const { partNames, keptItems } = this.computeResolvedPartNames(candidateItems);
-            await this.preview.setParts(partNames, { onProgress });
+            const preview = this.preview;
+            const seq = this.stageSeq;
+            const current = () => preview === this.preview && seq === this.stageSeq;
+            await preview.setParts(partNames, {
+                onProgress: (progress) => {
+                    if (!current()) return;
+                    // 换装期间保留上一帧，等新部件真正提交后再切换到高清计数。
+                    if (progress.phase === "ready" && progress.sequence) this.partsSequence = progress.sequence;
+                    onProgress?.(progress);
+                },
+            });
+            if (!current()) return;
             this.equippedItems = keptItems;
             await this.syncMallSettings();
         },
@@ -1579,7 +1603,7 @@ export default {
                     if (actionSeq !== this._actionSeq) return;
                     this.actionProgressPercent = Math.max(
                         this.actionProgressPercent,
-                        calcProgressPercent(p, 50)
+                        Math.min(95, calcProgressPercent(p, 50))
                     );
                 }, filtered);
 

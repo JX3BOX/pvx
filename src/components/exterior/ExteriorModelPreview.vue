@@ -182,12 +182,6 @@
                         class="m-ext-3d__canvas"
                         :aria-label="item.name || item.key"
                     />
-                    <div v-if="(loading || !verifyChecked) && !errorMessage" class="m-ext-3d__overlay">
-                        <div class="m-ext-3d__loader">
-                            <span class="u-spinner" aria-hidden="true" />
-                            <span class="u-progress-text">{{ progressText }}</span>
-                        </div>
-                    </div>
                     <div v-if="errorMessage" class="m-ext-3d__overlay is-error">
                         <div class="m-ext-3d__error-card">
                             <h4>{{ errorTitle(errorMessage) }}</h4>
@@ -243,6 +237,7 @@
                         :canvas-label="item.name || item.key"
                         @loading="onLoading"
                         @progress="onProgress"
+                        @render-progress="onRenderProgress"
                         @ready="onReady"
                         @error="onError"
                     >
@@ -272,6 +267,17 @@
                         </template>
                     </ExteriorViewerAsync>
                 </template>
+                <div
+                    v-if="!errorMessage && ((useWorker && (loading || !verifyChecked)) || (waitingForFrame && !loading))"
+                    class="m-ext-3d__overlay"
+                    role="status"
+                >
+                    <div class="m-ext-3d__loader">
+                        <span class="u-spinner" aria-hidden="true" />
+                        <span class="u-progress-text">{{ progressText }}</span>
+                    </div>
+                </div>
+                <ExteriorTextureProgress v-if="frameReady && !loading && !errorMessage" :frame="submittedFrame" />
                 <ExteriorStageHint overlay>
                     {{ $t(appEmbedded ? "exterior.cameraTouchHelp" : "exterior.cameraHelp") }}
                 </ExteriorStageHint>
@@ -296,7 +302,8 @@ import {
 } from "@/service/exterior";
 import ExteriorStageHint from "./ExteriorStageHint.vue";
 import { mallSettings } from "./mall-settings";
-import { loadPreviewWorker } from "./worker-preview";
+import { loadPreviewWorker, replacePreviewModel } from "./worker-preview";
+import renderProgress from "./render-progress";
 import { localizedExteriorLabel, BODY_LABEL_MAP, CHARACTER_BOUND_DOMAINS, EXTERIOR_QUALITIES, resolveExteriorModelPlan } from "./meta";
 
 const ExteriorViewerAsync = defineAsyncComponent(async () => {
@@ -325,7 +332,7 @@ const PHASE_LABELS = {
     catalog: "exteriorPreview.catalog",
     parts: "exteriorPreview.parts",
     finalizing: "exteriorPreview.finalizing",
-    ready: "exteriorPreview.ready",
+    ready: "exteriorPreview.rendering",
 };
 
 function computeSelectionState(item, targetDomain, initialRole, storeRole) {
@@ -348,11 +355,12 @@ function computeSelectionState(item, targetDomain, initialRole, storeRole) {
 
 export default {
     name: "ExteriorModelPreview",
-    mixins: [mallSettings((vm) => vm.useWorker ? vm.workerPreview : vm.$refs.viewerRef?.getViewer())],
+    mixins: [renderProgress, mallSettings((vm) => vm.useWorker ? vm.workerPreview : vm.$refs.viewerRef?.getViewer())],
     components: { ExteriorStageHint, ExteriorViewerAsync, FullScreen, MoreFilled },
     props: {
         item: { type: Object, required: true },
         initialRole: { type: Number, default: null },
+        active: { type: Boolean, default: true },
         appEmbedded: Boolean,
         graphNodes: { type: Array, default: () => [] },
         graphEdges: { type: Array, default: () => [] },
@@ -385,7 +393,8 @@ export default {
             stageBg: this.$store.state.preferredStageBg || "pavilion",
             progress: null,
             loading: false,
-            frameReady: false,
+            reloadOnShow: false,
+            disposed: false,
             errorMessage: "",
             viewerVersion: 0,
             canvasKey: 0,
@@ -438,19 +447,27 @@ export default {
             return this.cameraView;
         },
         canLoadModel() {
-            return this.loggedIn && this.verifyChecked && !this.verifyRequired && !this.verifyCheckError;
+            return !this.disposed && this.loggedIn && this.verifyChecked && !this.verifyRequired && !this.verifyCheckError;
+        },
+        frameReady() {
+            return this.assembledSequence !== null && Boolean(this.submittedFrame);
         },
         progressText() {
+            if (this.waitingForFrame || this.progress?.phase === "ready") return this.$t("exteriorPreview.rendering");
             if (!this.progress) return this.$t('exteriorPreview.starting');
             const label = this.$t(PHASE_LABELS[this.progress.phase] || "exteriorPreview.loadingAssets");
-            if (this.progress.total) {
-                const pct = Math.min(100, Math.round((this.progress.completed / this.progress.total) * 100));
-                return `${label} (${pct}%)`;
+            if (this.progress.phase === "parts" && this.progress.total) {
+                return `${label} (${this.progress.completed}/${this.progress.total})`;
             }
             return `${label}…`;
         },
     },
     watch: {
+        active(visible) {
+            if (!visible) this.stageMoreOpen = false;
+            this.syncContinuousRendering();
+            if (visible && this.reloadOnShow) this.loadWorkerModel();
+        },
         "item.key"() {
             const state = computeSelectionState(
                 this.item,
@@ -505,6 +522,7 @@ export default {
         }
     },
     beforeUnmount() {
+        this.disposed = true;
         this.loadSeq++;
         document.removeEventListener("fullscreenchange", this.onFullscreenChange);
         document.removeEventListener("visibilitychange", this.onVisibilityChange);
@@ -564,7 +582,7 @@ export default {
             this.errorMessage = "";
             this.verifyCheckError = false;
             const status = await getUserVerifyStatus(force);
-            if (!this.applyVerifyStatus(status)) return;
+            if (this.disposed || !this.applyVerifyStatus(status)) return;
             if (this.useWorker) {
                 this.loadWorkerModel();
             }
@@ -574,7 +592,7 @@ export default {
             this.recheckingVerify = true;
             try {
                 const status = await getUserVerifyStatus(true);
-                if (!this.applyVerifyStatus(status, { silent, isRecheck: true })) return;
+                if (this.disposed || !this.applyVerifyStatus(status, { silent, isRecheck: true })) return;
                 if (this.useWorker) {
                     this.loadWorkerModel();
                 }
@@ -641,9 +659,9 @@ export default {
             return await this.resolveCompositeModel(signal);
         },
         selectCameraView(view) {
+            // 换视角由 effectiveView 的监听器处理，重复点击当前视角才需要额外回正。
+            if (view === this.effectiveView) this.workerPreview?.setView(view);
             this.cameraView = view;
-            // 即使重复点击当前视角按钮也重新归位镜头与平移偏移，方便玩家随时一键回正。
-            this.workerPreview?.setView(this.effectiveView);
         },
         setStandalone() {
             if (!this.wearOnBody) return;
@@ -686,8 +704,8 @@ export default {
             }
         },
         syncContinuousRendering() {
-            if (!this.workerPreview) return;
-            this.workerPreview.setContinuousRendering(this.isStageVisible && !document.hidden);
+            const viewer = this.useWorker ? this.workerPreview : this.$refs.viewerRef?.getViewer();
+            viewer?.setContinuousRendering(this.active && this.isStageVisible && !document.hidden);
         },
         async disposeWorkerPreview() {
             const preview = this.workerPreview;
@@ -705,11 +723,13 @@ export default {
         },
         async loadWorkerModel({ recreate = false } = {}) {
             if (!this.canLoadModel) return;
+            this.reloadOnShow = !this.active;
+            if (this.reloadOnShow) return;
             const seq = ++this.loadSeq;
             this.loadAbort?.abort();
             const controller = (this.loadAbort = new AbortController());
             this.loading = true;
-            this.frameReady = false;
+            this.resetFrameProgress();
             this.progress = null;
             this.errorMessage = "";
 
@@ -729,19 +749,19 @@ export default {
 
                 const onProgress = (value) => {
                     if (seq === this.loadSeq && !controller.signal.aborted) {
-                        this.progress = value;
+                        this.onProgress(value);
                     }
                 };
 
                 if (this.workerPreview) {
-                    await this.workerPreview.load(resolved.modelUrl, {
+                    await replacePreviewModel(this.workerPreview, resolved.modelUrl, {
                         baseUrl: resolved.baseUrl,
                         attachments: resolved.attachments,
                         isolated: resolved.isolated,
                         view: this.effectiveView,
                         playing: this.playing,
                         onProgress,
-                    });
+                    }, controller.signal);
                 } else {
                     if (this.needsFreshCanvas) {
                         this.canvasKey++;
@@ -749,6 +769,13 @@ export default {
                     }
                     await this.$nextTick();
                     if (seq !== this.loadSeq || controller.signal.aborted) return;
+                    if (!this.active) {
+                        // 查询期间已切回图集，不把零尺寸的隐藏画布交给 Worker。
+                        controller.abort();
+                        this.reloadOnShow = true;
+                        this.loading = false;
+                        return;
+                    }
                     const canvas = this.$refs.workerCanvas;
                     if (!canvas) throw new Error("CANVAS_NOT_READY");
                     // 使用独立的 workerAbort 控制 Worker 生命周期，避免下次切换体型中断请求时误杀正在复用的渲染 Worker。
@@ -771,9 +798,14 @@ export default {
                         background: null,
                         signal: workerAbort.signal,
                         onProgress,
+                        onRenderProgress: (frame) => {
+                            if (!workerAbort.signal.aborted) this.onRenderProgress(frame);
+                        },
                         onError: (err) => {
-                            if (this.workerPreview !== preview) return;
+                            if (workerAbort.signal.aborted) return;
+                            workerAbort.abort();
                             this.workerPreview = null;
+                            this.resetFrameProgress();
                             this.errorMessage = err?.message || String(err || "RENDER_ERROR");
                             this.loading = false;
                         },
@@ -786,7 +818,6 @@ export default {
                 }
 
                 if (seq !== this.loadSeq || controller.signal.aborted) return;
-                this.syncContinuousRendering();
                 await this.onReady();
                 if (seq !== this.loadSeq || controller.signal.aborted) return;
                 this.loading = false;
@@ -829,6 +860,7 @@ export default {
                     msg.includes("预览已关闭")
                 ) {
                     await this.disposeWorkerPreview();
+                    if (seq !== this.loadSeq) return;
                 }
                 console.warn("ExteriorWorkerPreview error:", error);
                 this.errorMessage = msg;
@@ -838,20 +870,21 @@ export default {
         onLoading(active) {
             this.loading = active;
             if (active) {
-                this.frameReady = false;
+                this.resetFrameProgress();
                 this.progress = null;
             }
         },
         onProgress(value) {
             this.progress = value;
+            this.onAssemblyProgress(value);
         },
         async onReady() {
             this.progress = null;
-            this.frameReady = true;
+            this.syncContinuousRendering();
             await this.syncMallSettings();
         },
         onError(cause) {
-            this.frameReady = false;
+            this.resetFrameProgress();
             const status = Number(cause?.status || cause?.response?.status || 0);
             const code = Number(cause?.code || cause?.response?.data?.code || 0);
             if (code === 40100 || status === 401) {

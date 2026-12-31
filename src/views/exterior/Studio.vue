@@ -140,7 +140,7 @@
                         ref="canvasRef"
                         :key="canvasKey"
                         class="m-stage-canvas"
-                        :class="{ 'is-ready': stageReady && !stageLoading && !stageError }"
+                        :class="{ 'is-ready': stageReady && !stageLoading && !waitingForFrame && !stageError }"
                         :aria-label="$t('exteriorStudio.canvas')"
                     />
 
@@ -404,22 +404,22 @@
                     </header>
 
                     <!-- 加载中 / 错误遮罩 -->
-                    <div v-if="(stageLoading || !verifyChecked) && !stageError" class="m-stage-overlay">
+                    <div v-if="(stageLoading || waitingForFrame || !verifyChecked) && !stageError" class="m-stage-overlay" role="status">
                         <div class="m-stage-loader">
                             <div class="m-loader-head">
                                 <span class="u-spinner" aria-hidden="true" />
                                 <span>{{ stageProgressText }}</span>
-                                <span v-if="stageProgressPercent > 0" class="u-loader-pct">
+                                <span v-if="stageProgressPercent > 0 && !waitingForFrame" class="u-loader-pct">
                                     {{ stageProgressPercent }}%
                                 </span>
                             </div>
-                            <div class="u-loader-bar">
+                            <div v-if="!waitingForFrame" class="u-loader-bar">
                                 <div class="u-loader-fill" :style="{ width: `${stageProgressPercent}%` }" />
                             </div>
                         </div>
                     </div>
 
-                    <div v-else-if="!immersiveMode && actionProgressText && !stageError" class="m-action-progress">
+                    <div v-else-if="!immersiveMode && actionProgressText && !waitingForParts && !stageError" class="m-action-progress">
                         <div class="m-action-head">
                             <span class="u-spinner" aria-hidden="true" />
                             <span>{{ actionProgressText }}</span>
@@ -432,6 +432,7 @@
                         </div>
                     </div>
 
+                    <ExteriorTextureProgress v-else-if="stageReady && !stageError && !immersiveMode" :frame="submittedFrame" :pending="waitingForParts" />
                     <div v-if="stageError" class="m-stage-overlay is-error">
                         <div class="m-stage-error">
                             <h4>{{ $t('exteriorStudio.stageError') }}</h4>

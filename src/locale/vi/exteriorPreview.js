@@ -25,6 +25,8 @@ export default {
     parts: "Đang tải các bộ phận trang phục",
     finalizing: "Đang áp dụng hiệu ứng nhân vật",
     ready: "Đã lắp xong mô hình",
+    rendering: "Đang kết xuất khung hình đầu tiên…",
+    refining: "Kết cấu HD {completed}/{total}",
     front: "Mặt trước",
     back: "Mặt sau",
     face: "Cận cảnh",

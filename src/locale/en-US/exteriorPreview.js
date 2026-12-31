@@ -25,6 +25,8 @@ export default {
     parts: "Loading outfit pieces",
     finalizing: "Applying character effects",
     ready: "Model ready",
+    rendering: "Rendering the first frame…",
+    refining: "HD textures {completed}/{total}",
     front: "Front",
     back: "Back",
     face: "Close-up",

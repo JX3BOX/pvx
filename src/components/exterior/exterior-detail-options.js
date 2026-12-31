@@ -37,6 +37,8 @@ export default {
             starBusy: false,
             starStatusError: false,
             prefetchTimer: null,
+            retainedPreview: null,
+            releasePreviewTimer: null,
         };
     },
     computed: {
@@ -54,6 +56,11 @@ export default {
         },
         showModel() {
             return this.canPreviewModel && this.previewMode === "model";
+        },
+        mountPreview() {
+            if (this.showModel) return true;
+            return Boolean(this.retainedPreview && this.canPreviewModel && !this.item.local_preview &&
+                this.retainedPreview.key === this.item.key && this.retainedPreview.role === this.activeCoverRole);
         },
         canPreviewModel() {
             if (!this.isPro) return false;
@@ -176,7 +183,8 @@ export default {
             return this.mediaIndexMap.get(this.activeMedia.url) ?? 0;
         },
         activeCoverRole() {
-            return this.activeMedia?.role || this.preferredRole || 2;
+            // 图集和试穿都可以切换体型，以最近一次明确的选择为准。
+            return this.previewRole || this.activeMedia?.role || this.preferredRole || 2;
         },
         showcaseTarget() {
             return resolveCanonicalShowcaseTarget(this.item, this.graphNodes, this.graphEdges);
@@ -328,9 +336,23 @@ export default {
         },
     },
     watch: {
+        showModel(visible) {
+            this.releaseHiddenPreview();
+            // 只保留刚看过的同款同体型，切回图集时暂停绘制。自定义插槽仍由调用方管理。
+            if (visible || !this.canPreviewModel || this.item.local_preview || this.$slots["preview-3d"]) return;
+            this.retainedPreview = { key: this.item.key, role: this.activeCoverRole };
+            this.releasePreviewTimer = setTimeout(() => this.releaseHiddenPreview(), 15000);
+        },
+        "item.key"() {
+            this.releaseHiddenPreview();
+        },
+        activeCoverRole() {
+            this.releaseHiddenPreview();
+        },
         canPreviewModel: {
             immediate: true,
             handler() {
+                if (!this.canPreviewModel) this.releaseHiddenPreview();
                 this.scheduleRuntimePrefetch();
             },
         },
@@ -340,10 +362,16 @@ export default {
         if (!this.item.local_preview) this.loadStarStatus();
     },
     beforeUnmount() {
+        this.releaseHiddenPreview();
         clearTimeout(this.prefetchTimer);
         this.prefetchTimer = null;
     },
     methods: {
+        releaseHiddenPreview() {
+            clearTimeout(this.releasePreviewTimer);
+            this.releasePreviewTimer = null;
+            this.retainedPreview = null;
+        },
         scheduleRuntimePrefetch(delay = 520) {
             clearTimeout(this.prefetchTimer);
             if (this.item.local_preview || !this.canPreviewModel || !User.isLogin()) return;

@@ -28,13 +28,15 @@
                     <p>{{ stageError }}</p>
                     <button type="button" @click="reloadStage">{{ $t("exteriorStudio.reload") }}</button>
                 </div>
-                <div v-else-if="stageLoading || !verifyChecked" class="m-app-studio-notice" role="status">
+                <div v-else-if="stageLoading || waitingForFrame || !verifyChecked" class="m-app-studio-notice" role="status">
                     <span>{{ stageProgressText }}</span>
-                    <progress max="100" :value="stageProgressPercent" />
+                    <progress v-if="!waitingForFrame" max="100" :value="stageProgressPercent" />
+                    <progress v-else />
                 </div>
-                <p v-else-if="actionProgressText" class="u-studio-progress" role="status">
+                <p v-else-if="actionProgressText && !waitingForParts" class="u-studio-progress" role="status">
                     {{ actionProgressText }} {{ actionProgressPercent }}%
                 </p>
+                <ExteriorTextureProgress v-else-if="stageReady && !immersiveMode" :frame="submittedFrame" :pending="waitingForParts" />
 
                 <div v-if="verifyChecked && !verifyCheckError && !immersiveMode" class="m-app-studio-stage-tools">
                     <button type="button" :disabled="!stageReady" :aria-label="$t('exteriorStudio.immersive')" @click="toggleImmersive(true)"><FullScreen /></button>

@@ -69,10 +69,12 @@
                 <!-- 左侧：视觉展示舞台（高清图集 / 3D 试穿无缝切换） -->
                 <section class="m-ext-stage-col">
                     <div class="m-ext-stage-frame" :class="{ 'is-3d': showModel }">
-                        <template v-if="showModel">
+                        <template v-if="mountPreview">
                             <slot name="preview-3d" :item="item" :body-type="activeCoverRole">
                                 <ExteriorModelPreview
                                     v-if="!item.local_preview"
+                                    v-show="showModel"
+                                    :active="showModel"
                                     :item="item"
                                     :initial-role="activeCoverRole"
                                     app-embedded
@@ -84,7 +86,7 @@
                             </slot>
                         </template>
 
-                        <template v-else>
+                        <template v-if="!showModel">
                             <div class="m-ext-gallery-viewport">
                                 <div
                                     v-if="activeMedia"
